@@ -18,6 +18,10 @@ const LABEL: Record<Status, string> = {
 };
 
 export function formatSlack(f: Finding, status: Status): string {
+  if (status === "test") {
+    // A delivery check, not an incident: no warning colour, nothing to act on.
+    return `:test_tube: *[${LABEL[status]}] ${f.name}* (delivery check, no action needed)\n${f.message}`;
+  }
   const icon = status === "resolved" ? ":white_check_mark:" : f.severity === "critical" ? ":rotating_light:" : ":warning:";
   return `${icon} *[${LABEL[status]}] ${f.name}* (${f.severity})\n${f.message}`;
 }
