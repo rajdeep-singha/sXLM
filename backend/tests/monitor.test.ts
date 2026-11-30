@@ -223,6 +223,8 @@ describe("delivery", () => {
 
   it("formats resolution distinctly", () => {
     expect(formatSlack(f2(), "resolved")).toContain("[RESOLVED]");
+    expect(formatSlack(f2(), "test")).toMatch(/^:test_tube: \*\[TEST\]/);
+    expect(formatSlack(f2(), "test")).not.toContain(":warning:");
     expect(xlm(-12_345n)).toBe("-0.0012345");
   });
 
