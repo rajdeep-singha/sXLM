@@ -27,9 +27,19 @@ export ADMIN=GDWXTIIROGCVBSNQMBJFH6HOWQ4YSRVMKSUS53CH6MP56WSWD6J4VZ5N
 git tag contracts-v0.3.0
 git push origin contracts-v0.3.0
 gh run watch                                  # release-contracts.yml, five jobs
-gh release download contracts-v0.3.0 -D release/
-shasum -a 256 release/*.wasm                  # must equal the hashes printed in the workflow log
+# The workflow publishes one release per contract, named contracts-v0.3.0_contracts_<package>_…
+for t in $(gh release list --json tagName -q '.[].tagName' | grep '^contracts-v0.3.0_'); do
+  gh release download "$t" -D release/ --clobber
+done
+shasum -a 256 release/*.wasm                  # must equal the hashes in docs/DEPLOYMENT_REGISTER.md
+# Each file is attested by the build workflow, from the tagged commit:
+for f in release/*.wasm; do
+  gh attestation verify "$f" --repo rajdeep-singha/sXLM --signer-repo stellar-expert/soroban-build-workflow
+done
 ```
+
+`--signer-repo` is required: the attestation is signed by the reusable build workflow, not by this
+repository's own workflow, and verification without it fails.
 
 ## 2. Rehearse with the release binaries
 

@@ -41,4 +41,6 @@ the team holds; the procedure for each is in `docs/MAINNET_CUTOVER.md`.
 | Property tests: deposit-withdraw symmetry, rate never rises without inflow, queue liability | `contracts/vault/src/lib.rs` `mod properties`; `contracts/lending/src/lib.rs` `mod properties` | Done; run in CI |
 | Upgrade safety against live storage | Tests `reads_the_live_mainnet_storage_unchanged` and `the_live_pool_resumes_protocol_fees_after_upgrade` | Done |
 | State preserved across the upgrade | Rehearsal section 3, before/after comparison | Done on testnet |
-| Verified source for the five WASM hashes | `.github/workflows/release-contracts.yml`; stellar.expert after upload | Pending: tag push and mainnet upgrade |
+| Verifiable release build | Tag `contracts-v0.3.0`: five releases, each WASM attested by `stellar-expert/soroban-build-workflow`; hashes in `docs/DEPLOYMENT_REGISTER.md` | Done |
+| Rehearsal with the release files | `docs/evidence/testnet-rehearsal-release.md`: 52 checks passed, 0 failed (2026-11-25) | Done on testnet |
+| Verified source shown for the live contracts | stellar.expert after the mainnet upgrade | Pending: mainnet upgrade |

@@ -94,3 +94,20 @@ Contract addresses, WASM hashes and admin are unchanged since 2026-08-31. Change
 | Lending utilisation | 88.68% | 6.2698709 XLM lent, 0.7999969 XLM left in the pool |
 | LP `ProtocolFeeBps` | absent | The pool predates the field and reads it as 0, so swaps have paid no protocol fee since the 2026-08-31 upgrade. Version 3 reads the default, 5 bps |
 | Vault legacy queue | 5 entries | `WithdrawalCounter` = 5; ids 0 and 4 claimed |
+
+## Version 3 release build (2026-11-25)
+
+Built by `.github/workflows/release-contracts.yml` from tag `contracts-v0.3.0` (commit `fb71c14`),
+Rust 1.100.0, soroban-sdk 21.7.7, Stellar CLI 28.1.0. Each file carries a build attestation signed by
+`stellar-expert/soroban-build-workflow`, verified on 2026-11-26. Not yet uploaded to mainnet.
+
+| Contract | File | Size | SHA-256 |
+|---|---|---|---|
+| Vault | `sxlm-vault_v0.3.0.wasm` | 23,332 B | `2073603930a85f5f6ce797af305a3f85161cbb62596a4bf3cbcf4b109dea9d03` |
+| sXLM token | `sxlm-token_v0.3.0.wasm` | 8,049 B | `5a9a1cd6279d93d793de159cc10a619798f4931d55a3f0a3922d211c282b8cac` |
+| Lending | `sxlm-lending_v0.3.0.wasm` | 18,115 B | `86ab873c3640faa0da681de9d2ca7fd5dd41f5ae1f8a8e17c32d58d2fb348ce4` |
+| LP pool | `sxlm-lp-pool_v0.3.0.wasm` | 15,131 B | `11f569b55fa77ebab858479d7d22e071a52af5139195ea8d5cf85f53657e3db2` |
+| Governance | `sxlm-governance_v0.3.0.wasm` | 12,199 B | `5398f600edc45f446cfafab93118bc40a6da26e835d85802e4153f5572e677c0` |
+
+The upload hash on chain equals the SHA-256 of the file, so after the upgrade each contract's
+executable hash must match this table.
