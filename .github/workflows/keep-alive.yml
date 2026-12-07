@@ -1,0 +1,28 @@
+# Keeps the backend awake so the keeper and the monitor run on schedule.
+#
+# Render's free instance stops after 15 minutes without inbound traffic, and
+# the keeper and monitor stop with it: on-chain upkeep then only happens when
+# someone happens to open the site. A request every 10 minutes keeps the
+# instance running. Not needed once the service is on a paid instance.
+
+name: Keep backend awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request /health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://sxlm.onrender.com/health) && [ "$code" = 200 ] && { echo "backend up"; exit 0; }
+            echo "attempt $i: HTTP ${code:-none}"; sleep 20
+          done
+          echo "::warning::backend did not answer /health with 200"
