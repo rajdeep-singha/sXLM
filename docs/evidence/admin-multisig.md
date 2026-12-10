@@ -48,7 +48,18 @@ new admin), so moving to a different admin account later is still possible.
 
 ## Key custody
 
-The three signer keys are to be held by different people: signer A by one team member, signer B by
-the second team member, and signer C as an offline backup whose seed phrase is stored on paper. Each
-change of signer is a single `set_options` transaction signed by two current signers, recorded in
-`docs/DEPLOYMENT_REGISTER.md`.
+| Signer | Holder | Backup |
+|---|---|---|
+| A `GDCEFI2C…C34QB6` | First team member, own device | 24-word recovery phrase on paper |
+| B `GBW4RA3I…B2MCYME` | Second team member, own device | Held by the second team member |
+| C `GAWIGWFP…CSF2PMZ` | Nobody alone | Recovery phrase split: words 1–12 with the first team member, 13–24 with the second, on paper |
+
+No person holds two signing keys, so no one can act alone: every admin action needs both team
+members, or one of them together with the jointly held backup. Custody was settled on 2026-12-10 in
+three signer rotations, each signed by two current signers (hashes in `docs/DEPLOYMENT_REGISTER.md`):
+
+| Change | Transaction |
+|---|---|
+| Signer B moved to the second team member's own key | `a693cfdb6fab15ae7dfdae29f17445580e28195def30f6152b54988fa6abd59c` |
+| Backup C replaced with a key whose phrase is split between the two members | `15a7ca8a43405580495e7e23c2e560112dac92770e5e54a8a19ff1de501ad23f` |
+| Signer A replaced with a key that has a paper recovery phrase | `10a59aaf118a25fc2b15ab05100de4747719c45d9ffa5d8aeafb65f87061b675` |

@@ -49,7 +49,7 @@ second provider is safe: the network applies a hash once.
 
 | Setting | Default on mainnet |
 |---|---|
-| `STELLAR_RPC_URLS` | Production: a Chainstack node first, then the three public defaults. Defaults: `mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`, `rpc.lightsail.network` |
+| `STELLAR_RPC_URLS` | Production: Ankr (paid) first, a Chainstack node second, then the three public defaults. Defaults: `mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`, `rpc.lightsail.network` |
 | `STELLAR_HORIZON_URLS` | `horizon.stellar.org`, `horizon.stellar.lobstr.co` |
 
 A paid provider goes first in `STELLAR_RPC_URLS` once contracted. The frontend reads balances and
