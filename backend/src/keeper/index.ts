@@ -58,6 +58,17 @@ export interface KeeperStatus {
   lastTtlBumpAt: string | null;
   /** Calls that failed in the most recent cycles, by method and contract. */
   lastErrors: string[];
+  /**
+   * Consecutive failures of each call, by method and contract. A success
+   * resets the count. The monitor alerts on any call that keeps failing.
+   */
+  callFailures: Record<string, CallFailure>;
+}
+
+export interface CallFailure {
+  count: number;
+  since: string;
+  lastError: string;
 }
 
 export class KeeperBot {
@@ -68,6 +79,7 @@ export class KeeperBot {
     lastUpkeepAt: null,
     lastTtlBumpAt: null,
     lastErrors: [],
+    callFailures: {},
   };
 
   constructor() {
@@ -119,12 +131,29 @@ export class KeeperBot {
   }
 
   status(): KeeperStatus {
-    return { ...this.state, lastErrors: [...this.state.lastErrors] };
+    return {
+      ...this.state,
+      lastErrors: [...this.state.lastErrors],
+      callFailures: Object.fromEntries(
+        Object.entries(this.state.callFailures).map(([k, v]) => [k, { ...v }])
+      ),
+    };
   }
 
   private recordError(what: string, err: unknown): void {
-    const msg = `${new Date().toISOString()} ${what}: ${err instanceof Error ? err.message : String(err)}`;
-    this.state.lastErrors = [msg, ...this.state.lastErrors].slice(0, 10);
+    const now = new Date().toISOString();
+    const reason = err instanceof Error ? err.message : String(err);
+    this.state.lastErrors = [`${now} ${what}: ${reason}`, ...this.state.lastErrors].slice(0, 10);
+    const prev = this.state.callFailures[what];
+    this.state.callFailures[what] = {
+      count: (prev?.count ?? 0) + 1,
+      since: prev?.since ?? now,
+      lastError: reason,
+    };
+  }
+
+  private recordSuccess(what: string): void {
+    delete this.state.callFailures[what];
   }
 
   // ============================================================
@@ -146,6 +175,7 @@ export class KeeperBot {
         console.log(
           `[KeeperBot] Collected ${Number(accrued) / 1e7} XLM of LP protocol fees: ${hash}`
         );
+        this.recordSuccess("collect_protocol_fees");
       }
     } catch (err) {
       console.warn("[KeeperBot] LP protocol fee collection failed:", err);
@@ -170,6 +200,7 @@ export class KeeperBot {
         `[KeeperBot] Settled ${Number(settled) / 1e7} XLM of lending interest ` +
           `(${Number(remaining) / 1e7} XLM still owed by borrowers): ${hash}`
       );
+      this.recordSuccess("settle_interest");
     } catch (err) {
       console.error("[KeeperBot] settle_interest failed:", err);
       this.recordError("settle_interest", err);
@@ -208,6 +239,7 @@ export class KeeperBot {
       try {
         await this.executeKeeperCall(c.id, "bump_instance");
         console.log(`[KeeperBot] TTL bumped: ${c.name}`);
+        this.recordSuccess(`bump_instance ${c.name}`);
         bumped += 1;
       } catch (err) {
         console.error(`[KeeperBot] TTL bump failed for ${c.name}:`, err);

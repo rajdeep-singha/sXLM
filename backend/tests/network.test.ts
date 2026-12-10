@@ -89,11 +89,28 @@ describe("Failover", () => {
     });
     expect(result).toBe("b");
     expect(f.order()).toEqual(["b", "a"]);
-    expect(f.status()[0]).toMatchObject({ url: "a", healthy: false, failures: 1 });
+    expect(f.status()[0]).toMatchObject({ healthy: false, failures: 1 });
 
     t = 1_001;
     expect(f.order()).toEqual(["a", "b"]);
     expect(calls).toEqual(["a", "b"]);
+  });
+
+  it("never exposes an API key from the endpoint URL", async () => {
+    const keyed = [
+      "https://rpc-a.example.com/SECRETPATHKEY0000000000000000000",
+      "https://rpc-b.example.org/rpc?apikey=SECRETQUERYKEY",
+    ];
+    const f = new Failover("test-keys", keyed);
+    await expect(
+      f.run(async (url) => {
+        throw Object.assign(new Error(`HTTP 429 from ${url}`), { status: 429 });
+      })
+    ).rejects.toThrow();
+    const published = JSON.stringify(f.status());
+    expect(published).not.toContain("SECRETPATHKEY");
+    expect(published).not.toContain("SECRETQUERYKEY");
+    expect(f.status().map((s) => s.url)).toEqual(["https://rpc-a.example.com", "https://rpc-b.example.org"]);
   });
 
   it("does not retry an answer, only a transport failure", async () => {

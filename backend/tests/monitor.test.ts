@@ -5,6 +5,7 @@ import {
   LEDGERS_PER_DAY,
   checkAdminActivity,
   checkKeeper,
+  checkKeeperCalls,
   checkRateFall,
   checkStaleWithdrawals,
   checkTtl,
@@ -16,11 +17,12 @@ import {
 import { AlertState } from "../src/monitor/state.js";
 import { deliver, formatSlack } from "../src/monitor/notify.js";
 
-describe("the six SOW alerts plus solvency are all defined", () => {
+describe("every production alert is defined", () => {
   it("has a rule for every required alert", () => {
     expect(Object.keys(ALERT_CATALOGUE).sort()).toEqual(
       [
         "admin_activity",
+        "keeper_call_failing",
         "keeper_silent",
         "rate_fall",
         "solvency",
@@ -97,6 +99,36 @@ describe("keeper_silent", () => {
     expect(keys).toEqual(["silence", "balance"]);
     const [missing] = checkKeeper({ lastTxAt: null, balanceStroops: null, account }, now, T);
     expect(missing).toMatchObject({ key: "account", severity: "critical" });
+  });
+});
+
+describe("keeper_call_failing", () => {
+  const since = "2026-12-10T10:46:23.000Z";
+
+  it("stays quiet after one failure: a single miss is retried next cycle", () => {
+    expect(checkKeeperCalls({ "bump_instance LP Pool": { count: 1, since, lastError: "timeout" } }, T)).toEqual([]);
+  });
+
+  it("fires when one call fails twice in a row, naming the call and the error", () => {
+    const [f] = checkKeeperCalls(
+      {
+        "bump_instance LP Pool": { count: 2, since, lastError: "transaction not confirmed" },
+        "bump_instance Vault": { count: 1, since, lastError: "timeout" },
+      },
+      T
+    );
+    expect(f).toMatchObject({ name: "keeper_call_failing", key: "bump_instance LP Pool", severity: "warning" });
+    expect(f?.message).toContain("failed 2 times in a row");
+    expect(f?.message).toContain("transaction not confirmed");
+  });
+
+  it("turns critical when the call has failed four times in a row", () => {
+    const [f] = checkKeeperCalls({ settle_interest: { count: 4, since, lastError: "x" } }, T);
+    expect(f?.severity).toBe("critical");
+  });
+
+  it("clears once the call succeeds: the keeper drops it from the failure list", () => {
+    expect(checkKeeperCalls({}, T)).toEqual([]);
   });
 });
 

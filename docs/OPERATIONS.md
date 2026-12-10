@@ -17,6 +17,7 @@ rather than going quiet.
 | `rate_fall` | exchange rate below the previous reading | The rate falls only on a loss. With no strategies deployed there is no legitimate cause. |
 | `ttl_low` | a contract instance or its code has under 7 days of TTL (critical under 1) | Archived contracts are uncallable until restored. |
 | `keeper_silent` | no keeper transaction for 12 hours, or keeper balance under 2 XLM | A silent keeper shows up weeks later as an archived contract. |
+| `keeper_call_failing` | one keeper call (a contract's TTL bump, interest settlement, fee collection) fails twice in a row; critical from four | The keeper can look alive while one contract's bump fails every cycle. `/health` lists each failing call under `keeper.callFailures`. |
 | `utilisation_high` | lending reserve over 85% lent (critical from 90%) | At the 90% cap borrowing stops and suppliers cannot exit. |
 | `admin_activity` | any operation signed by the admin account | The admin can upgrade every contract. Each one should match a planned signing session. |
 | `withdrawal_stale` | a queued withdrawal unclaimed 30 days after unlock | Unclaimed exits hold assets against burned shares. |
@@ -68,7 +69,7 @@ parameters. The backend refuses to start the keeper with the admin key, and
 `backend/tests/keeper.test.ts` checks every keeper method against the contract source for
 `require_auth`.
 
-**Confirm it is alive.** `/health` shows `keeper.lastTtlBumpAt`; the `keeper_silent` alert fires
+**Confirm it is alive.** `/health` shows `keeper.lastTtlBumpAt` and any call failing repeatedly under `keeper.callFailures`; `keeper_call_failing` fires when one call fails twice in a row, and the `keeper_silent` alert fires
 after 12 hours without a keeper transaction. On chain:
 
 ```bash
@@ -219,7 +220,7 @@ The cutover procedure is in `docs/MAINNET_CUTOVER.md`.
 |---|---|---|
 | Contract tests | 122 passing | Unit, attack-path and property tests across five contracts |
 | Property tests | present | Rate never falls; rate never rises without inflow; deposit/withdraw symmetry; queue liability equals open requests; claims pay exactly once; debts add up across random borrow/repay/liquidate/rate-change sequences |
-| Backend tests | 78 passing | Multisig plan rules, keeper permissions, alert rules, failover against live HTTP endpoints, transaction resubmission |
+| Backend tests | 83 passing | Multisig plan rules, keeper permissions, alert rules, failover against live HTTP endpoints, transaction resubmission |
 | Upgrade path | rehearsed | Mainnet WASM deployed on testnet, upgraded to version 3 through the multisig, state compared before and after (`docs/evidence/testnet-rehearsal.md`) |
 | Storage migration | proven | Every contract reads the exact mainnet storage of 2026-11-23 correctly with no migration call (tests named `reads_the_live_mainnet_storage_unchanged`) |
 | Reentrancy | guarded | Flash loans block deposits, withdrawals and claims for their duration |

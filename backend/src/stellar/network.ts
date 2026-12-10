@@ -56,6 +56,24 @@ export function isTransportError(err: unknown): boolean {
   return false;
 }
 
+/**
+ * Scheme and host only. Providers put API keys in the path or the query
+ * string, so a full endpoint URL must never reach logs, errors or /health.
+ */
+export function redactUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return "[endpoint]";
+  }
+}
+
+/** Replace every URL inside a message with its redacted form. */
+export function redactText(text: string): string {
+  return text.replace(/https?:\/\/[^\s"'<>)]+/g, (m) => redactUrl(m));
+}
+
 export interface EndpointStatus {
   url: string;
   healthy: boolean;
@@ -106,22 +124,23 @@ export class Failover {
         s.healthy = false;
         s.failures += 1;
         s.skipUntil = this.now() + this.cooldownMs;
-        s.lastError = err instanceof Error ? err.message : String(err);
+        s.lastError = redactText(err instanceof Error ? err.message : String(err));
         s.lastErrorAt = new Date(this.now()).toISOString();
-        console.warn(`[${this.label}] ${url} failed (${s.lastError}); trying next endpoint`);
+        console.warn(`[${this.label}] ${redactUrl(url)} failed (${s.lastError}); trying next endpoint`);
       }
     }
     throw lastErr instanceof Error
-      ? new Error(`${this.label}: all endpoints failed; last error: ${lastErr.message}`, {
+      ? new Error(`${this.label}: all endpoints failed; last error: ${redactText(lastErr.message)}`, {
           cause: lastErr,
         })
       : new Error(`${this.label}: all endpoints failed`);
   }
 
+  /** Safe to publish: URLs reduced to scheme and host. */
   status(): EndpointStatus[] {
     return this.urls.map((u) => {
-      const { skipUntil: _skip, ...rest } = this.state.get(u)!;
-      return { ...rest };
+      const { skipUntil: _skip, url, ...rest } = this.state.get(u)!;
+      return { ...rest, url: redactUrl(url) };
     });
   }
 }
@@ -191,7 +210,7 @@ export async function rpcRequest<T>(
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (res.status >= 500 || res.status === 429) {
-      throw Object.assign(new Error(`HTTP ${res.status} from ${url}`), { status: res.status });
+      throw Object.assign(new Error(`HTTP ${res.status} from ${redactUrl(url)}`), { status: res.status });
     }
     const body = (await res.json()) as { result?: T; error?: { code?: number; message?: string } };
     if (body.error) {
@@ -227,7 +246,7 @@ export async function horizonGet<T>(
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (res.status >= 500 || res.status === 429) {
-      throw Object.assign(new Error(`HTTP ${res.status} from ${url}`), { status: res.status });
+      throw Object.assign(new Error(`HTTP ${res.status} from ${redactUrl(url)}`), { status: res.status });
     }
     if (!res.ok) {
       throw Object.assign(new Error(`Horizon ${res.status} for ${path}`), { status: res.status });
