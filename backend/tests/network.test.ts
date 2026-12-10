@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Keypair, xdr } from "@stellar/stellar-sdk";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
@@ -160,6 +161,60 @@ describe("RPC failover against live HTTP endpoints", () => {
     const f = new Failover("test-answer", [answersWithError.url, good.url]);
     await expect(rpcRequest("getHealth", undefined, f)).rejects.toThrow("invalid params");
     expect(good.hits).toBe(before);
+  });
+});
+
+describe("account lookups across providers", () => {
+  const ACCOUNT = Keypair.random().publicKey();
+  const accountKey = xdr.LedgerKey.account(
+    new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(ACCOUNT).xdrPublicKey() })
+  ).toXDR("base64");
+  const accountEntry = xdr.LedgerEntryData.account(
+    new xdr.AccountEntry({
+      accountId: Keypair.fromPublicKey(ACCOUNT).xdrPublicKey(),
+      balance: xdr.Int64.fromString("100000000"),
+      seqNum: xdr.Int64.fromString("42"),
+      numSubEntries: 0,
+      inflationDest: null,
+      flags: 0,
+      homeDomain: "",
+      thresholds: Buffer.from([1, 0, 0, 0]),
+      signers: [],
+      ext: xdr.AccountEntryExt.v0(),
+    })
+  ).toXDR("base64");
+
+  const ledgerEntries = (entries: unknown[]) => (body: string) => ({
+    status: 200,
+    json: { jsonrpc: "2.0", id: JSON.parse(body).id, result: { entries, latestLedger: 100 } },
+  });
+
+  let outOfSync: FakeEndpoint;
+  let inSync: FakeEndpoint;
+
+  beforeAll(async () => {
+    outOfSync = await endpoint(ledgerEntries([]));
+    inSync = await endpoint(
+      ledgerEntries([{ key: accountKey, xdr: accountEntry, lastModifiedLedgerSeq: 99 }])
+    );
+  });
+
+  afterAll(async () => {
+    await Promise.all([outOfSync, inSync].map((e) => e.close()));
+  });
+
+  it("an account one provider cannot see is still found on another", async () => {
+    // The mainnet keeper failure of 2026-12-10: a reachable provider answered
+    // "Account not found" for an account that exists.
+    const server = createFailoverRpc([outOfSync.url, inSync.url], "test-account");
+    const account = await server.getAccount(ACCOUNT);
+    expect(account.accountId()).toBe(ACCOUNT);
+    expect(account.sequenceNumber()).toBe("42");
+  });
+
+  it("an account no provider can see is reported missing", async () => {
+    const server = createFailoverRpc([outOfSync.url], "test-missing");
+    await expect(server.getAccount(ACCOUNT)).rejects.toThrow(/account not found/i);
   });
 });
 
