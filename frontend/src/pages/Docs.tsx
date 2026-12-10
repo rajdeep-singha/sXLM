@@ -742,10 +742,9 @@ export default function Docs() {
   const [activeId, setActiveId] = useState('welcome');
   const location = useLocation();
 
-  // All section ids to observe
-  const allIds = SIDEBAR_GROUPS.flatMap(g => g.items.map(i => i.id));
-
   useEffect(() => {
+    // Every section id in the sidebar; SIDEBAR_GROUPS is static.
+    const allIds = SIDEBAR_GROUPS.flatMap(g => g.items.map(i => i.id));
     const observers: IntersectionObserver[] = [];
     allIds.forEach((id) => {
       const el = document.getElementById(id);

@@ -10,9 +10,9 @@ const MIN_PROPOSAL_BALANCE: i128 = 100_0000000; // 100 sXLM minimum to create pr
 
 // ---------- TTL constants ----------
 const INSTANCE_LIFETIME_THRESHOLD: u32 = 100_800; // ~7 days
-const INSTANCE_BUMP_AMOUNT: u32 = 518_400;        // bump to ~30 days
+const INSTANCE_BUMP_AMOUNT: u32 = 518_400; // bump to ~30 days
 const PROPOSAL_LIFETIME_THRESHOLD: u32 = 518_400; // ~30 days
-const PROPOSAL_BUMP_AMOUNT: u32 = 3_110_400;      // bump to ~180 days
+const PROPOSAL_BUMP_AMOUNT: u32 = 3_110_400; // bump to ~180 days
 
 #[derive(Clone)]
 #[contracttype]
@@ -68,18 +68,22 @@ fn extend_instance(env: &Env) {
 fn extend_proposal(env: &Env, id: u64) {
     let key = DataKey::Proposal(id);
     if env.storage().persistent().has(&key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, PROPOSAL_LIFETIME_THRESHOLD, PROPOSAL_BUMP_AMOUNT);
+        env.storage().persistent().extend_ttl(
+            &key,
+            PROPOSAL_LIFETIME_THRESHOLD,
+            PROPOSAL_BUMP_AMOUNT,
+        );
     }
 }
 
 fn extend_vote(env: &Env, proposal_id: u64, voter: &Address) {
     let key = DataKey::Vote(proposal_id, voter.clone());
     if env.storage().persistent().has(&key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, PROPOSAL_LIFETIME_THRESHOLD, PROPOSAL_BUMP_AMOUNT);
+        env.storage().persistent().extend_ttl(
+            &key,
+            PROPOSAL_LIFETIME_THRESHOLD,
+            PROPOSAL_BUMP_AMOUNT,
+        );
     }
 }
 
@@ -153,9 +157,11 @@ fn has_voted(env: &Env, proposal_id: u64, voter: &Address) -> bool {
     let key = DataKey::Vote(proposal_id, voter.clone());
     let val: bool = env.storage().persistent().get(&key).unwrap_or(false);
     if val {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, PROPOSAL_LIFETIME_THRESHOLD, PROPOSAL_BUMP_AMOUNT);
+        env.storage().persistent().extend_ttl(
+            &key,
+            PROPOSAL_LIFETIME_THRESHOLD,
+            PROPOSAL_BUMP_AMOUNT,
+        );
     }
     val
 }
@@ -182,15 +188,25 @@ impl GovernanceContract {
         quorum_bps: u32,
         execution_delay_ledgers: u32,
     ) {
-        let already: bool = env.storage().instance().get(&DataKey::Initialized).unwrap_or(false);
+        let already: bool = env
+            .storage()
+            .instance()
+            .get(&DataKey::Initialized)
+            .unwrap_or(false);
         if already {
             panic!("already initialized");
         }
         env.storage().instance().set(&DataKey::Initialized, &true);
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::SxlmToken, &sxlm_token);
-        env.storage().instance().set(&DataKey::VotingPeriodLedgers, &voting_period_ledgers);
-        env.storage().instance().set(&DataKey::QuorumBps, &(quorum_bps as i128));
+        env.storage()
+            .instance()
+            .set(&DataKey::SxlmToken, &sxlm_token);
+        env.storage()
+            .instance()
+            .set(&DataKey::VotingPeriodLedgers, &voting_period_ledgers);
+        env.storage()
+            .instance()
+            .set(&DataKey::QuorumBps, &(quorum_bps as i128));
         assert!(quorum_bps > 0, "quorum must be greater than zero");
         env.storage()
             .instance()
@@ -220,7 +236,8 @@ impl GovernanceContract {
         new_admin.require_auth();
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Admin, &new_admin);
-        env.events().publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
+        env.events()
+            .publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
     }
 
     pub fn admin(env: Env) -> Address {
@@ -307,16 +324,11 @@ impl GovernanceContract {
         // Escrow the shares. This is also the balance check: a voter without
         // the tokens cannot complete the transfer.
         let sxlm = read_sxlm_token(&env);
-        token::Client::new(&env, &sxlm).transfer(
-            &voter,
-            &env.current_contract_address(),
-            &amount,
-        );
+        token::Client::new(&env, &sxlm).transfer(&voter, &env.current_contract_address(), &amount);
 
-        env.storage().persistent().set(
-            &DataKey::VoteWeight(proposal_id, voter.clone()),
-            &amount,
-        );
+        env.storage()
+            .persistent()
+            .set(&DataKey::VoteWeight(proposal_id, voter.clone()), &amount);
         env.storage().persistent().extend_ttl(
             &DataKey::VoteWeight(proposal_id, voter.clone()),
             PROPOSAL_LIFETIME_THRESHOLD,
@@ -357,11 +369,7 @@ impl GovernanceContract {
             .remove(&DataKey::VoteWeight(proposal_id, voter.clone()));
 
         let sxlm = read_sxlm_token(&env);
-        token::Client::new(&env, &sxlm).transfer(
-            &env.current_contract_address(),
-            &voter,
-            &weight,
-        );
+        token::Client::new(&env, &sxlm).transfer(&env.current_contract_address(), &voter, &weight);
 
         env.events().publish(
             (soroban_sdk::symbol_short!("unlocked"),),
@@ -413,10 +421,14 @@ impl GovernanceContract {
 
         // Keep a local record of what was approved, for reading back.
         let param_key = DataKey::Param(proposal.param_key.clone());
-        env.storage().persistent().set(&param_key, &proposal.new_value);
         env.storage()
             .persistent()
-            .extend_ttl(&param_key, PROPOSAL_LIFETIME_THRESHOLD, PROPOSAL_BUMP_AMOUNT);
+            .set(&param_key, &proposal.new_value);
+        env.storage().persistent().extend_ttl(
+            &param_key,
+            PROPOSAL_LIFETIME_THRESHOLD,
+            PROPOSAL_BUMP_AMOUNT,
+        );
 
         write_proposal(&env, &proposal);
 
@@ -473,15 +485,14 @@ impl GovernanceContract {
     pub fn get_param(env: Env, key: Symbol) -> i128 {
         extend_instance(&env);
         let param_key = DataKey::Param(key);
-        let val: i128 = env.storage()
-            .persistent()
-            .get(&param_key)
-            .unwrap_or(0);
+        let val: i128 = env.storage().persistent().get(&param_key).unwrap_or(0);
         // Extend TTL if it exists
         if env.storage().persistent().has(&param_key) {
-            env.storage()
-                .persistent()
-                .extend_ttl(&param_key, PROPOSAL_LIFETIME_THRESHOLD, PROPOSAL_BUMP_AMOUNT);
+            env.storage().persistent().extend_ttl(
+                &param_key,
+                PROPOSAL_LIFETIME_THRESHOLD,
+                PROPOSAL_BUMP_AMOUNT,
+            );
         }
         val
     }
@@ -517,19 +528,30 @@ mod test {
     #[contractimpl]
     impl MockSxlm {
         pub fn mint(env: Env, to: Address, amount: i128) {
-            let mut b: Map<Address, i128> = env.storage().instance()
-                .get(&symbol_short!("BAL")).unwrap_or(Map::new(&env));
+            let mut b: Map<Address, i128> = env
+                .storage()
+                .instance()
+                .get(&symbol_short!("BAL"))
+                .unwrap_or(Map::new(&env));
             b.set(to.clone(), b.get(to).unwrap_or(0) + amount);
             env.storage().instance().set(&symbol_short!("BAL"), &b);
-            let sup: i128 = env.storage().instance()
-                .get(&symbol_short!("SUP")).unwrap_or(0);
-            env.storage().instance().set(&symbol_short!("SUP"), &(sup + amount));
+            let sup: i128 = env
+                .storage()
+                .instance()
+                .get(&symbol_short!("SUP"))
+                .unwrap_or(0);
+            env.storage()
+                .instance()
+                .set(&symbol_short!("SUP"), &(sup + amount));
         }
 
         pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
             from.require_auth();
-            let mut b: Map<Address, i128> = env.storage().instance()
-                .get(&symbol_short!("BAL")).unwrap_or(Map::new(&env));
+            let mut b: Map<Address, i128> = env
+                .storage()
+                .instance()
+                .get(&symbol_short!("BAL"))
+                .unwrap_or(Map::new(&env));
             let f = b.get(from.clone()).unwrap_or(0);
             if f < amount {
                 panic!("insufficient balance");
@@ -540,13 +562,19 @@ mod test {
         }
 
         pub fn balance(env: Env, id: Address) -> i128 {
-            let b: Map<Address, i128> = env.storage().instance()
-                .get(&symbol_short!("BAL")).unwrap_or(Map::new(&env));
+            let b: Map<Address, i128> = env
+                .storage()
+                .instance()
+                .get(&symbol_short!("BAL"))
+                .unwrap_or(Map::new(&env));
             b.get(id).unwrap_or(0)
         }
 
         pub fn total_supply(env: Env) -> i128 {
-            env.storage().instance().get(&symbol_short!("SUP")).unwrap_or(0)
+            env.storage()
+                .instance()
+                .get(&symbol_short!("SUP"))
+                .unwrap_or(0)
         }
     }
 
@@ -564,7 +592,10 @@ mod test {
             env.storage().instance().set(&symbol_short!("FEE"), &value);
         }
         pub fn fee(env: Env) -> i128 {
-            env.storage().instance().get(&symbol_short!("FEE")).unwrap_or(-1)
+            env.storage()
+                .instance()
+                .get(&symbol_short!("FEE"))
+                .unwrap_or(-1)
         }
     }
 
@@ -599,7 +630,15 @@ mod test {
         let target_id = env.register_contract(None, MockTarget);
         let target = MockTargetClient::new(env, &target_id);
 
-        Fixture { env: env.clone(), gov, sxlm, target, target_id, proposer, voter }
+        Fixture {
+            env: env.clone(),
+            gov,
+            sxlm,
+            target,
+            target_id,
+            proposer,
+            voter,
+        }
     }
 
     fn advance(env: &Env, ledgers: u32) {
@@ -607,7 +646,8 @@ mod test {
     }
 
     fn propose(f: &Fixture) -> u64 {
-        f.gov.create_proposal(&f.proposer, &f.target_id, &symbol_short!("fee_bps"), &750)
+        f.gov
+            .create_proposal(&f.proposer, &f.target_id, &symbol_short!("fee_bps"), &750)
     }
 
     #[test]
@@ -769,9 +809,9 @@ mod test {
     fn an_unknown_parameter_fails_at_execution() {
         let env = Env::default();
         let f = setup(&env);
-        let id = f.gov.create_proposal(
-            &f.proposer, &f.target_id, &symbol_short!("nonsense"), &1,
-        );
+        let id = f
+            .gov
+            .create_proposal(&f.proposer, &f.target_id, &symbol_short!("nonsense"), &1);
         f.gov.vote(&f.proposer, &id, &true, &10_000_0000000);
         advance(&env, 151);
         f.gov.execute_proposal(&id);

@@ -22,9 +22,9 @@ const MAX_FEE_BPS: i128 = 100; // 1%
 
 // ---------- TTL constants ----------
 const INSTANCE_LIFETIME_THRESHOLD: u32 = 100_800; // ~7 days
-const INSTANCE_BUMP_AMOUNT: u32 = 518_400;        // bump to ~30 days
-const LP_LIFETIME_THRESHOLD: u32 = 518_400;       // ~30 days
-const LP_BUMP_AMOUNT: u32 = 3_110_400;            // bump to ~180 days
+const INSTANCE_BUMP_AMOUNT: u32 = 518_400; // bump to ~30 days
+const LP_LIFETIME_THRESHOLD: u32 = 518_400; // ~30 days
+const LP_BUMP_AMOUNT: u32 = 3_110_400; // bump to ~180 days
 
 #[derive(Clone)]
 #[contracttype]
@@ -105,7 +105,11 @@ fn read_vault_share_bps(env: &Env) -> i128 {
 
 /// Authorise a parameter change: governance once configured, admin until then.
 fn require_param_authority(env: &Env) {
-    match env.storage().instance().get::<DataKey, Address>(&DataKey::Governance) {
+    match env
+        .storage()
+        .instance()
+        .get::<DataKey, Address>(&DataKey::Governance)
+    {
         Some(gov) => gov.require_auth(),
         None => read_admin(env).require_auth(),
     }
@@ -115,19 +119,29 @@ fn require_param_authority(env: &Env) {
 fn apply_param(env: &Env, key: Symbol, value: i128) {
     if key == soroban_sdk::symbol_short!("swap_fee") {
         assert!(value >= 0 && value <= MAX_FEE_BPS, "swap fee out of range");
-        assert!(value >= read_protocol_fee_bps(env), "swap fee below protocol fee");
+        assert!(
+            value >= read_protocol_fee_bps(env),
+            "swap fee below protocol fee"
+        );
         write_i128(env, &DataKey::FeeBps, value);
     } else if key == soroban_sdk::symbol_short!("proto_fee") {
         // The protocol fee is carved out of the swap fee, so it cannot exceed it.
-        assert!(value >= 0 && value <= read_fee_bps(env), "protocol fee above swap fee");
+        assert!(
+            value >= 0 && value <= read_fee_bps(env),
+            "protocol fee above swap fee"
+        );
         write_i128(env, &DataKey::ProtocolFeeBps, value);
     } else if key == soroban_sdk::symbol_short!("vlt_share") {
-        assert!(value >= 0 && value <= BPS_DENOMINATOR, "vault share out of range");
+        assert!(
+            value >= 0 && value <= BPS_DENOMINATOR,
+            "vault share out of range"
+        );
         write_i128(env, &DataKey::VaultShareBps, value);
     } else {
         panic!("unknown parameter");
     }
-    env.events().publish((soroban_sdk::symbol_short!("param"),), (key, value));
+    env.events()
+        .publish((soroban_sdk::symbol_short!("param"),), (key, value));
 }
 
 fn read_admin(env: &Env) -> Address {
@@ -190,7 +204,11 @@ fn require_seed_near_vault_rate(env: &Env, xlm_amount: i128, sxlm_amount: i128) 
 
     // Price the pool would open at, scaled the same way as the vault rate.
     let implied = xlm_amount * 10_000_000 / sxlm_amount;
-    let drift = if implied > rate { implied - rate } else { rate - implied };
+    let drift = if implied > rate {
+        implied - rate
+    } else {
+        rate - implied
+    };
     assert!(
         drift * 10_000 <= rate * SEED_TOLERANCE_BPS,
         "seed ratio too far from the vault exchange rate"
@@ -211,20 +229,30 @@ impl LpPoolContract {
         fee_bps: u32,
         vault: Address,
     ) {
-        let already: bool = env.storage().instance().get(&DataKey::Initialized).unwrap_or(false);
+        let already: bool = env
+            .storage()
+            .instance()
+            .get(&DataKey::Initialized)
+            .unwrap_or(false);
         if already {
             panic!("already initialized");
         }
         env.storage().instance().set(&DataKey::Initialized, &true);
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::SxlmToken, &sxlm_token);
-        env.storage().instance().set(&DataKey::NativeToken, &native_token);
+        env.storage()
+            .instance()
+            .set(&DataKey::SxlmToken, &sxlm_token);
+        env.storage()
+            .instance()
+            .set(&DataKey::NativeToken, &native_token);
         assert!((fee_bps as i128) <= MAX_FEE_BPS, "swap fee out of range");
         assert!(
             (fee_bps as i128) >= DEFAULT_PROTOCOL_FEE_BPS,
             "swap fee below protocol fee"
         );
-        env.storage().instance().set(&DataKey::FeeBps, &(fee_bps as i128));
+        env.storage()
+            .instance()
+            .set(&DataKey::FeeBps, &(fee_bps as i128));
         env.storage().instance().set(&DataKey::Vault, &vault);
         write_i128(&env, &DataKey::ProtocolFeeBps, DEFAULT_PROTOCOL_FEE_BPS);
         write_i128(&env, &DataKey::AccruedProtocolFees, 0);
@@ -252,7 +280,10 @@ impl LpPoolContract {
 
     pub fn vault(env: Env) -> Address {
         extend_instance(&env);
-        env.storage().instance().get(&DataKey::Vault).expect("vault not configured")
+        env.storage()
+            .instance()
+            .get(&DataKey::Vault)
+            .expect("vault not configured")
     }
 
     /// Bump instance TTL — can be called by anyone to keep contract alive.
@@ -264,7 +295,10 @@ impl LpPoolContract {
     /// Only transfers the proportional amounts needed; excess stays with the user.
     pub fn add_liquidity(env: Env, user: Address, xlm_amount: i128, sxlm_amount: i128) -> i128 {
         user.require_auth();
-        assert!(xlm_amount > 0 && sxlm_amount > 0, "amounts must be positive");
+        assert!(
+            xlm_amount > 0 && sxlm_amount > 0,
+            "amounts must be positive"
+        );
         extend_instance(&env);
 
         let reserve_xlm = read_i128(&env, &DataKey::ReserveXlm);
@@ -299,8 +333,16 @@ impl LpPoolContract {
         // Only transfer the amounts actually needed (no excess taken)
         let native = read_native_token(&env);
         let sxlm = read_sxlm_token(&env);
-        token::Client::new(&env, &native).transfer(&user, &env.current_contract_address(), &actual_xlm);
-        token::Client::new(&env, &sxlm).transfer(&user, &env.current_contract_address(), &actual_sxlm);
+        token::Client::new(&env, &native).transfer(
+            &user,
+            &env.current_contract_address(),
+            &actual_xlm,
+        );
+        token::Client::new(&env, &sxlm).transfer(
+            &user,
+            &env.current_contract_address(),
+            &actual_sxlm,
+        );
 
         // Update state with actual amounts
         write_i128(&env, &DataKey::ReserveXlm, reserve_xlm + actual_xlm);
@@ -345,7 +387,11 @@ impl LpPoolContract {
         // Transfer tokens out
         let native = read_native_token(&env);
         let sxlm = read_sxlm_token(&env);
-        token::Client::new(&env, &native).transfer(&env.current_contract_address(), &user, &xlm_out);
+        token::Client::new(&env, &native).transfer(
+            &env.current_contract_address(),
+            &user,
+            &xlm_out,
+        );
         token::Client::new(&env, &sxlm).transfer(&env.current_contract_address(), &user, &sxlm_out);
 
         env.events().publish(
@@ -370,14 +416,22 @@ impl LpPoolContract {
         assert!(reserve_xlm > 0 && reserve_sxlm > 0, "pool has no liquidity");
 
         // x * y = k → sxlm_out = reserve_sxlm - k / (reserve_xlm + amount_after_fee)
-        let sxlm_out = reserve_sxlm - (reserve_xlm * reserve_sxlm) / (reserve_xlm + amount_after_fee);
-        assert!(sxlm_out > 0 && sxlm_out < reserve_sxlm, "insufficient liquidity");
+        let sxlm_out =
+            reserve_sxlm - (reserve_xlm * reserve_sxlm) / (reserve_xlm + amount_after_fee);
+        assert!(
+            sxlm_out > 0 && sxlm_out < reserve_sxlm,
+            "insufficient liquidity"
+        );
         assert!(sxlm_out >= min_out, "slippage: output below minimum");
 
         // Transfer
         let native = read_native_token(&env);
         let sxlm = read_sxlm_token(&env);
-        token::Client::new(&env, &native).transfer(&user, &env.current_contract_address(), &xlm_amount);
+        token::Client::new(&env, &native).transfer(
+            &user,
+            &env.current_contract_address(),
+            &xlm_amount,
+        );
         token::Client::new(&env, &sxlm).transfer(&env.current_contract_address(), &user, &sxlm_out);
 
         // Protocol fee: carve out a portion of the LP fee for the protocol.
@@ -389,11 +443,19 @@ impl LpPoolContract {
             0
         } else {
             let cut = total_fee * protocol_fee_bps / fee_bps;
-            if cut > total_fee { total_fee } else { cut }
+            if cut > total_fee {
+                total_fee
+            } else {
+                cut
+            }
         };
 
         // Reserve gets full amount MINUS protocol cut
-        write_i128(&env, &DataKey::ReserveXlm, reserve_xlm + xlm_amount - protocol_cut);
+        write_i128(
+            &env,
+            &DataKey::ReserveXlm,
+            reserve_xlm + xlm_amount - protocol_cut,
+        );
         write_i128(&env, &DataKey::ReserveSxlm, reserve_sxlm - sxlm_out);
 
         // Accumulate protocol fees
@@ -421,15 +483,27 @@ impl LpPoolContract {
         let reserve_sxlm = read_i128(&env, &DataKey::ReserveSxlm);
         assert!(reserve_xlm > 0 && reserve_sxlm > 0, "pool has no liquidity");
 
-        let xlm_out = reserve_xlm - (reserve_xlm * reserve_sxlm) / (reserve_sxlm + amount_after_fee);
-        assert!(xlm_out > 0 && xlm_out < reserve_xlm, "insufficient liquidity");
+        let xlm_out =
+            reserve_xlm - (reserve_xlm * reserve_sxlm) / (reserve_sxlm + amount_after_fee);
+        assert!(
+            xlm_out > 0 && xlm_out < reserve_xlm,
+            "insufficient liquidity"
+        );
         assert!(xlm_out >= min_out, "slippage: output below minimum");
 
         // Transfer
         let native = read_native_token(&env);
         let sxlm = read_sxlm_token(&env);
-        token::Client::new(&env, &sxlm).transfer(&user, &env.current_contract_address(), &sxlm_amount);
-        token::Client::new(&env, &native).transfer(&env.current_contract_address(), &user, &xlm_out);
+        token::Client::new(&env, &sxlm).transfer(
+            &user,
+            &env.current_contract_address(),
+            &sxlm_amount,
+        );
+        token::Client::new(&env, &native).transfer(
+            &env.current_contract_address(),
+            &user,
+            &xlm_out,
+        );
 
         // Update reserves
         write_i128(&env, &DataKey::ReserveSxlm, reserve_sxlm + sxlm_amount);
@@ -470,7 +544,11 @@ impl LpPoolContract {
 
         let share_bps = read_vault_share_bps(&env);
 
-        let to_vault = match env.storage().instance().get::<DataKey, Address>(&DataKey::Vault) {
+        let to_vault = match env
+            .storage()
+            .instance()
+            .get::<DataKey, Address>(&DataKey::Vault)
+        {
             Some(vault) => {
                 let share = accrued * share_bps / 10_000;
                 if share > 0 {
@@ -521,13 +599,19 @@ impl LpPoolContract {
             panic!("governance already set");
         }
         extend_instance(&env);
-        env.storage().instance().set(&DataKey::Governance, &governance);
-        env.events().publish((soroban_sdk::symbol_short!("gov_set"),), governance);
+        env.storage()
+            .instance()
+            .set(&DataKey::Governance, &governance);
+        env.events()
+            .publish((soroban_sdk::symbol_short!("gov_set"),), governance);
     }
 
     pub fn governance(env: Env) -> Address {
         extend_instance(&env);
-        env.storage().instance().get(&DataKey::Governance).expect("governance not configured")
+        env.storage()
+            .instance()
+            .get(&DataKey::Governance)
+            .expect("governance not configured")
     }
 
     /// Transfer the admin role. Both the current and the new admin must sign.
@@ -537,7 +621,8 @@ impl LpPoolContract {
         new_admin.require_auth();
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Admin, &new_admin);
-        env.events().publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
+        env.events()
+            .publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
     }
 
     pub fn admin(env: Env) -> Address {
@@ -629,7 +714,10 @@ mod test {
             env.storage().instance().set(&symbol_short!("RATE"), &rate);
         }
         pub fn get_exchange_rate(env: Env) -> i128 {
-            env.storage().instance().get(&symbol_short!("RATE")).unwrap_or(10_000_000)
+            env.storage()
+                .instance()
+                .get(&symbol_short!("RATE"))
+                .unwrap_or(10_000_000)
         }
     }
 
@@ -645,8 +733,12 @@ mod test {
         let admin = Address::generate(&env);
         let user = Address::generate(&env);
 
-        let sxlm_id = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
-        let native_id = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+        let sxlm_id = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
+        let native_id = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
 
         let contract_id = env.register_contract(None, LpPoolContract);
         let vault_id = env.register_contract(None, MockVault);
@@ -738,8 +830,11 @@ mod test {
         MockVaultClient::new(&env, &vault_id).set_rate(&20_320_044);
 
         // 1:1, while the vault says a share is worth 2.032 XLM.
-        LpPoolContractClient::new(&env, &contract_id)
-            .add_liquidity(&user, &10_000_0000000, &10_000_0000000);
+        LpPoolContractClient::new(&env, &contract_id).add_liquidity(
+            &user,
+            &10_000_0000000,
+            &10_000_0000000,
+        );
     }
 
     #[test]
@@ -849,7 +944,10 @@ mod test {
 
         assert_eq!(collected, accrued);
         // The admin keeps the protocol share; the rest goes to sXLM holders.
-        assert_eq!(admin_balance_after - admin_balance_before, accrued * 2000 / 10_000);
+        assert_eq!(
+            admin_balance_after - admin_balance_before,
+            accrued * 2000 / 10_000
+        );
         assert_eq!(client.accrued_protocol_fees(), 0);
     }
 
@@ -888,8 +986,12 @@ mod test {
         env.mock_all_auths();
         let admin = Address::generate(&env);
         let user = Address::generate(&env);
-        let sxlm = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
-        let native = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+        let sxlm = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
+        let native = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
         let vault = env.register_contract(None, MockVault);
         let id = env.register_contract(None, LpPoolContract);
         StellarAssetClient::new(&env, &native).mint(&id, &119_999_999);
@@ -918,7 +1020,10 @@ mod test {
         assert_eq!(c.get_reserves(), (119_999_999, 60_000_000));
 
         c.swap_xlm_to_sxlm(&user, &1_0000000, &0);
-        assert!(c.accrued_protocol_fees() > 0, "protocol fee still off after upgrade");
+        assert!(
+            c.accrued_protocol_fees() > 0,
+            "protocol fee still off after upgrade"
+        );
     }
 
     #[test]
@@ -927,9 +1032,14 @@ mod test {
         let c = LpPoolContractClient::new(&env, &id);
         assert!(c.try_set_protocol_fee_bps(&31).is_err());
         assert!(c.try_set_param(&symbol_short!("proto_fee"), &31).is_err());
-        assert!(c.try_set_param(&symbol_short!("swap_fee"), &4).is_err(), "swap fee below protocol fee");
+        assert!(
+            c.try_set_param(&symbol_short!("swap_fee"), &4).is_err(),
+            "swap fee below protocol fee"
+        );
         assert!(c.try_set_param(&symbol_short!("swap_fee"), &101).is_err());
-        assert!(c.try_set_param(&symbol_short!("vlt_share"), &10_001).is_err());
+        assert!(c
+            .try_set_param(&symbol_short!("vlt_share"), &10_001)
+            .is_err());
         assert!(c.try_set_param(&symbol_short!("nope"), &1).is_err());
 
         c.set_param(&symbol_short!("swap_fee"), &50);
@@ -966,7 +1076,10 @@ mod test {
         let gov = Address::generate(&env);
         c.set_governance(&gov);
         assert_eq!(c.governance(), gov);
-        assert!(c.try_set_governance(&Address::generate(&env)).is_err(), "governance set twice");
+        assert!(
+            c.try_set_governance(&Address::generate(&env)).is_err(),
+            "governance set twice"
+        );
 
         c.set_protocol_fee_bps(&20);
         assert_eq!(env.auths()[0].0, gov, "the admin key bypassed governance");

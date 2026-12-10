@@ -1,8 +1,8 @@
 # Operations Pack
 
 Monitoring, runbooks and audit readiness for StelloFi on Stellar mainnet. Written against the code in
-this repository and the chain as read on 2026-11-23. Where code is ready but not yet deployed, the
-table says so.
+this repository and the chain as read on 2026-12-10, after the mainnet cutover
+(`docs/DEPLOYMENT_REGISTER.md`, *Mainnet cutover*).
 
 ## Monitoring
 
@@ -98,12 +98,8 @@ and closes it.
 
 ### Admin key compromise
 
-**Before the multisig conversion there is no recovery path.** One signature can upgrade all five
-contracts. Convert the admin account in place (next section): one transaction takes the leaked key's
-weight to 0 on all five contracts. You are racing whoever else holds the key.
-
-**After the conversion,** one leaked signer key cannot act alone. Two remaining signers remove it and
-add a replacement in one transaction:
+The admin account is a 2-of-3 multisig, so one leaked signer key cannot act alone. Two remaining
+signers remove it and add a replacement in one transaction:
 
 ```bash
 stellar tx new set-options --network mainnet --inclusion-fee 1000 --source-account $ADMIN_PUBLIC_KEY \
@@ -135,7 +131,8 @@ claim; the backend cannot claim for anyone.
 
 ## Admin multisig
 
-The admin account `GDWXTIIR…VZ5N` is converted to a multisig in place. Contracts check the admin with
+The admin account `GDWXTIIR…VZ5N` was converted to a 2-of-3 multisig in place on 2026-12-10; signers
+and transaction hashes are in `docs/DEPLOYMENT_REGISTER.md`. Contracts check the admin with
 `require_auth`, which a classic account satisfies through its own signers and thresholds, so no
 contract and no admin address changes.
 
@@ -224,7 +221,7 @@ The cutover procedure is in `docs/MAINNET_CUTOVER.md`.
 | Upgrade path | rehearsed | Mainnet WASM deployed on testnet, upgraded to version 3 through the multisig, state compared before and after (`docs/evidence/testnet-rehearsal.md`) |
 | Storage migration | proven | Every contract reads the exact mainnet storage of 2026-11-23 correctly with no migration call (tests named `reads_the_live_mainnet_storage_unchanged`) |
 | Reentrancy | guarded | Flash loans block deposits, withdrawals and claims for their duration |
-| **Source verification** | **ready, not run** | Release workflow in place; verified once the version-3 release is uploaded and the contracts upgraded to it |
-| **Key custody** | **ready, not run** | Conversion tooling, rehearsal and runbook complete; mainnet conversion needs the three signers |
-| Withdrawal queue scale | fixed in version 3 | A claim's cost stays flat with 400 requests queued (test); live once upgraded |
+| Source verification | deployed from attested builds | All five mainnet contracts run the v0.3.0 release WASM built by `.github/workflows/release-contracts.yml`; hashes in `docs/DEPLOYMENT_REGISTER.md` |
+| Key custody | 2-of-3 multisig on mainnet | Converted 2026-12-10, previous key at weight 0; `scripts/cutover/check-mainnet.sh after` verifies it |
+| Withdrawal queue scale | live | A claim's cost stays flat with 400 requests queued (test); legacy queue migrated on mainnet 2026-12-10 |
 | External audit | none | Protocol is live and unaudited |

@@ -34,7 +34,7 @@ export default function InfoSection() {
           <div
             className="lg:col-span-2 rounded-2xl min-h-80 flex flex-col justify-between p-7 overflow-hidden"
             style={{
-              backgroundImage: `url('https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260423_164207_f243351d-ed59-48ec-83a0-a5e996bdbe3c.png&w=1280&q=85')`,
+              backgroundImage: "url('/info-bg.webp')",
               backgroundSize: 'cover',
               backgroundPosition: 'center',
             }}

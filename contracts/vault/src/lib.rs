@@ -39,10 +39,10 @@ const DEFAULT_WITHDRAWAL_FEE_BPS: i128 = 10; // 0.10%
 const DEFAULT_FLASH_FEE_BPS: i128 = 5; // 0.05%
 
 // ---------- TTL constants ----------
-const INSTANCE_LIFETIME_THRESHOLD: u32 = 100_800;   // ~7 days
-const INSTANCE_BUMP_AMOUNT: u32        = 518_400;    // bump to ~30 days
+const INSTANCE_LIFETIME_THRESHOLD: u32 = 100_800; // ~7 days
+const INSTANCE_BUMP_AMOUNT: u32 = 518_400; // bump to ~30 days
 const PERSISTENT_LIFETIME_THRESHOLD: u32 = 518_400; // ~30 days
-const PERSISTENT_BUMP_AMOUNT: u32       = 3_110_400; // bump to ~180 days
+const PERSISTENT_BUMP_AMOUNT: u32 = 3_110_400; // bump to ~180 days
 
 #[derive(Clone)]
 #[contracttype]
@@ -102,9 +102,11 @@ fn extend_instance(env: &Env) {
 }
 
 fn extend_queue(env: &Env) {
-    env.storage()
-        .persistent()
-        .extend_ttl(&DataKey::WithdrawalQueue, PERSISTENT_LIFETIME_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+    env.storage().persistent().extend_ttl(
+        &DataKey::WithdrawalQueue,
+        PERSISTENT_LIFETIME_THRESHOLD,
+        PERSISTENT_BUMP_AMOUNT,
+    );
 }
 
 // --- Storage helpers ---
@@ -147,7 +149,12 @@ fn read_flash_fee_bps(env: &Env) -> i128 {
 /// is outstanding. Without this, a borrower could "repay" by depositing the
 /// borrowed XLM, restoring the balance while minting themselves shares.
 fn require_no_flash_loan(env: &Env) {
-    if env.storage().instance().get(&DataKey::FlashLoanActive).unwrap_or(false) {
+    if env
+        .storage()
+        .instance()
+        .get(&DataKey::FlashLoanActive)
+        .unwrap_or(false)
+    {
         panic!("reentrant call during flash loan");
     }
 }
@@ -163,7 +170,11 @@ fn read_protocol_fee_bps(env: &Env) -> i128 {
 /// until then the admin does, so a contract cannot be left with no way to be
 /// configured at all.
 fn require_param_authority(env: &Env) {
-    match env.storage().instance().get::<DataKey, Address>(&DataKey::Governance) {
+    match env
+        .storage()
+        .instance()
+        .get::<DataKey, Address>(&DataKey::Governance)
+    {
         Some(gov) => gov.require_auth(),
         None => read_admin(env).require_auth(),
     }
@@ -223,7 +234,9 @@ fn set_legacy_queue(env: &Env, queue: &Map<u64, WithdrawalRequest>) {
     if queue.is_empty() {
         env.storage().persistent().remove(&DataKey::WithdrawalQueue);
     } else {
-        env.storage().persistent().set(&DataKey::WithdrawalQueue, queue);
+        env.storage()
+            .persistent()
+            .set(&DataKey::WithdrawalQueue, queue);
         extend_queue(env);
     }
 }
@@ -232,9 +245,11 @@ fn read_withdrawal_entry(env: &Env, id: u64) -> Option<WithdrawalRequest> {
     let key = DataKey::Withdrawal(id);
     let request: Option<WithdrawalRequest> = env.storage().persistent().get(&key);
     if request.is_some() {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, PERSISTENT_LIFETIME_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+        env.storage().persistent().extend_ttl(
+            &key,
+            PERSISTENT_LIFETIME_THRESHOLD,
+            PERSISTENT_BUMP_AMOUNT,
+        );
     }
     request
 }
@@ -242,9 +257,11 @@ fn read_withdrawal_entry(env: &Env, id: u64) -> Option<WithdrawalRequest> {
 fn write_withdrawal_entry(env: &Env, request: &WithdrawalRequest) {
     let key = DataKey::Withdrawal(request.id);
     env.storage().persistent().set(&key, request);
-    env.storage()
-        .persistent()
-        .extend_ttl(&key, PERSISTENT_LIFETIME_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+    env.storage().persistent().extend_ttl(
+        &key,
+        PERSISTENT_LIFETIME_THRESHOLD,
+        PERSISTENT_BUMP_AMOUNT,
+    );
 }
 
 fn read_user_index(env: &Env, user: &Address) -> Vec<u64> {
@@ -252,9 +269,11 @@ fn read_user_index(env: &Env, user: &Address) -> Vec<u64> {
     let ids: Option<Vec<u64>> = env.storage().persistent().get(&key);
     match ids {
         Some(ids) => {
-            env.storage()
-                .persistent()
-                .extend_ttl(&key, PERSISTENT_LIFETIME_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+            env.storage().persistent().extend_ttl(
+                &key,
+                PERSISTENT_LIFETIME_THRESHOLD,
+                PERSISTENT_BUMP_AMOUNT,
+            );
             ids
         }
         None => Vec::new(env),
@@ -267,9 +286,11 @@ fn write_user_index(env: &Env, user: &Address, ids: &Vec<u64>) {
         env.storage().persistent().remove(&key);
     } else {
         env.storage().persistent().set(&key, ids);
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, PERSISTENT_LIFETIME_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+        env.storage().persistent().extend_ttl(
+            &key,
+            PERSISTENT_LIFETIME_THRESHOLD,
+            PERSISTENT_BUMP_AMOUNT,
+        );
     }
 }
 
@@ -340,8 +361,7 @@ fn idle_balance(env: &Env) -> i128 {
 /// XLM backing sXLM shares: everything the contract holds or has deployed,
 /// less every claim on it that is not a share claim.
 fn total_assets(env: &Env) -> i128 {
-    let assets = idle_balance(env)
-        + read_i128(env, &DataKey::DeployedToStrategies)
+    let assets = idle_balance(env) + read_i128(env, &DataKey::DeployedToStrategies)
         - read_i128(env, &DataKey::PendingWithdrawals)
         - read_i128(env, &DataKey::TreasuryBalance);
     if assets < 0 {
@@ -383,9 +403,15 @@ impl VaultContract {
         }
         env.storage().instance().set(&DataKey::Initialized, &true);
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::SxlmToken, &sxlm_token);
-        env.storage().instance().set(&DataKey::NativeToken, &native_token);
-        env.storage().instance().set(&DataKey::CooldownPeriod, &cooldown_period);
+        env.storage()
+            .instance()
+            .set(&DataKey::SxlmToken, &sxlm_token);
+        env.storage()
+            .instance()
+            .set(&DataKey::NativeToken, &native_token);
+        env.storage()
+            .instance()
+            .set(&DataKey::CooldownPeriod, &cooldown_period);
         env.storage().instance().set(&DataKey::Paused, &false);
         env.storage().instance().set(&DataKey::Treasury, &admin);
         env.storage().instance().set(&DataKey::MigratedV2, &true);
@@ -473,10 +499,8 @@ impl VaultContract {
         let remaining = queue.len();
         set_legacy_queue(&env, &queue);
 
-        env.events().publish(
-            (soroban_sdk::symbol_short!("wd_migr"),),
-            (moved, remaining),
-        );
+        env.events()
+            .publish((soroban_sdk::symbol_short!("wd_migr"),), (moved, remaining));
         remaining
     }
 
@@ -637,7 +661,11 @@ impl VaultContract {
         // Retire the liability as the XLM leaves, so the two move together.
         let pending = read_i128(&env, &DataKey::PendingWithdrawals);
         let remaining = pending - request.xlm_amount;
-        write_i128(&env, &DataKey::PendingWithdrawals, if remaining < 0 { 0 } else { remaining });
+        write_i128(
+            &env,
+            &DataKey::PendingWithdrawals,
+            if remaining < 0 { 0 } else { remaining },
+        );
 
         let native_token_addr = read_native_token(&env);
         let xlm_client = token::Client::new(&env, &native_token_addr);
@@ -692,11 +720,7 @@ impl VaultContract {
 
         let treasury_bal = read_i128(&env, &DataKey::TreasuryBalance);
 
-        let withdraw_amount = if amount <= 0 {
-            treasury_bal
-        } else {
-            amount
-        };
+        let withdraw_amount = if amount <= 0 { treasury_bal } else { amount };
 
         if withdraw_amount <= 0 {
             panic!("no fees to withdraw");
@@ -718,7 +742,11 @@ impl VaultContract {
 
         // Book the withdrawal before the transfer, so the liability and the
         // XLM leave together.
-        write_i128(&env, &DataKey::TreasuryBalance, treasury_bal - withdraw_amount);
+        write_i128(
+            &env,
+            &DataKey::TreasuryBalance,
+            treasury_bal - withdraw_amount,
+        );
 
         let native_token_addr = read_native_token(&env);
         let xlm_client = token::Client::new(&env, &native_token_addr);
@@ -736,7 +764,8 @@ impl VaultContract {
         admin.require_auth();
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Treasury, &treasury);
-        env.events().publish((soroban_sdk::symbol_short!("treasury"),), treasury);
+        env.events()
+            .publish((soroban_sdk::symbol_short!("treasury"),), treasury);
     }
 
     pub fn treasury(env: Env) -> Address {
@@ -781,13 +810,17 @@ impl VaultContract {
         let xlm_client = token::Client::new(&env, &native_token_addr);
         let balance_before = xlm_client.balance(&env.current_contract_address());
 
-        env.storage().instance().set(&DataKey::FlashLoanActive, &true);
+        env.storage()
+            .instance()
+            .set(&DataKey::FlashLoanActive, &true);
         xlm_client.transfer(&env.current_contract_address(), &receiver, &amount);
 
         FlashLoanReceiverClient::new(&env, &receiver).on_flash_loan(&amount, &fee);
 
         let balance_after = xlm_client.balance(&env.current_contract_address());
-        env.storage().instance().set(&DataKey::FlashLoanActive, &false);
+        env.storage()
+            .instance()
+            .set(&DataKey::FlashLoanActive, &false);
 
         if balance_after < balance_before + fee {
             panic!("flash loan not repaid with fee");
@@ -814,10 +847,8 @@ impl VaultContract {
         let xlm_client = token::Client::new(&env, &native_token_addr);
         xlm_client.transfer(&from, &env.current_contract_address(), &amount);
 
-        env.events().publish(
-            (soroban_sdk::symbol_short!("liq_add"),),
-            (from, amount),
-        );
+        env.events()
+            .publish((soroban_sdk::symbol_short!("liq_add"),), (from, amount));
     }
 
     /// Transfer the admin role. Both the current and the new admin must sign,
@@ -828,7 +859,8 @@ impl VaultContract {
         new_admin.require_auth();
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Admin, &new_admin);
-        env.events().publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
+        env.events()
+            .publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
     }
 
     /// Hand parameter control to the governance contract, once.
@@ -843,8 +875,11 @@ impl VaultContract {
             panic!("governance already set");
         }
         extend_instance(&env);
-        env.storage().instance().set(&DataKey::Governance, &governance);
-        env.events().publish((soroban_sdk::symbol_short!("gov_set"),), governance);
+        env.storage()
+            .instance()
+            .set(&DataKey::Governance, &governance);
+        env.events()
+            .publish((soroban_sdk::symbol_short!("gov_set"),), governance);
     }
 
     /// Apply a governance-approved parameter change.
@@ -857,8 +892,13 @@ impl VaultContract {
         extend_instance(&env);
 
         if key == soroban_sdk::symbol_short!("cooldown") {
-            assert!(value >= 0 && value <= u32::MAX as i128, "cooldown out of range");
-            env.storage().instance().set(&DataKey::CooldownPeriod, &(value as u32));
+            assert!(
+                value >= 0 && value <= u32::MAX as i128,
+                "cooldown out of range"
+            );
+            env.storage()
+                .instance()
+                .set(&DataKey::CooldownPeriod, &(value as u32));
         } else if key == soroban_sdk::symbol_short!("wd_fee") {
             assert!(value >= 0 && value <= 500, "withdrawal fee out of range");
             write_i128(&env, &DataKey::WithdrawalFeeBps, value);
@@ -872,7 +912,8 @@ impl VaultContract {
             panic!("unknown parameter");
         }
 
-        env.events().publish((soroban_sdk::symbol_short!("param"),), (key, value));
+        env.events()
+            .publish((soroban_sdk::symbol_short!("param"),), (key, value));
     }
 
     /// Same power as `set_param("cooldown", ..)`: governance once configured,
@@ -880,8 +921,11 @@ impl VaultContract {
     pub fn set_cooldown_period(env: Env, new_cooldown: u32) {
         require_param_authority(&env);
         extend_instance(&env);
-        env.storage().instance().set(&DataKey::CooldownPeriod, &new_cooldown);
-        env.events().publish((soroban_sdk::symbol_short!("cd_upd"),), new_cooldown);
+        env.storage()
+            .instance()
+            .set(&DataKey::CooldownPeriod, &new_cooldown);
+        env.events()
+            .publish((soroban_sdk::symbol_short!("cd_upd"),), new_cooldown);
     }
 
     // ==========================================================
@@ -893,7 +937,8 @@ impl VaultContract {
         admin.require_auth();
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Paused, &true);
-        env.events().publish((soroban_sdk::symbol_short!("paused"),), ());
+        env.events()
+            .publish((soroban_sdk::symbol_short!("paused"),), ());
     }
 
     pub fn unpause(env: Env) {
@@ -901,7 +946,8 @@ impl VaultContract {
         admin.require_auth();
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Paused, &false);
-        env.events().publish((soroban_sdk::symbol_short!("unpaused"),), ());
+        env.events()
+            .publish((soroban_sdk::symbol_short!("unpaused"),), ());
     }
 
     // ==========================================================
@@ -1092,7 +1138,9 @@ mod test {
                 .unwrap_or(Map::new(&env));
             let current = balances.get(to.clone()).unwrap_or(0);
             balances.set(to, current + amount);
-            env.storage().instance().set(&symbol_short!("BAL"), &balances);
+            env.storage()
+                .instance()
+                .set(&symbol_short!("BAL"), &balances);
 
             let supply: i128 = env
                 .storage()
@@ -1115,7 +1163,9 @@ mod test {
                 panic!("insufficient sxlm balance");
             }
             balances.set(from, current - amount);
-            env.storage().instance().set(&symbol_short!("BAL"), &balances);
+            env.storage()
+                .instance()
+                .set(&symbol_short!("BAL"), &balances);
 
             let supply: i128 = env
                 .storage()
@@ -1157,10 +1207,8 @@ mod test {
                 env.storage().instance().set(&symbol_short!("VLT"), &vault);
             }
             pub fn on_flash_loan(env: Env, amount: i128, fee: i128) {
-                let token: Address =
-                    env.storage().instance().get(&symbol_short!("TOK")).unwrap();
-                let vault: Address =
-                    env.storage().instance().get(&symbol_short!("VLT")).unwrap();
+                let token: Address = env.storage().instance().get(&symbol_short!("TOK")).unwrap();
+                let vault: Address = env.storage().instance().get(&symbol_short!("VLT")).unwrap();
                 token::Client::new(&env, &token).transfer(
                     &env.current_contract_address(),
                     &vault,
@@ -1194,8 +1242,7 @@ mod test {
                 env.storage().instance().set(&symbol_short!("VLT"), &vault);
             }
             pub fn on_flash_loan(env: Env, amount: i128, _fee: i128) {
-                let vault: Address =
-                    env.storage().instance().get(&symbol_short!("VLT")).unwrap();
+                let vault: Address = env.storage().instance().get(&symbol_short!("VLT")).unwrap();
                 VaultContractClient::new(&env, &vault)
                     .deposit(&env.current_contract_address(), &amount);
             }
@@ -1399,23 +1446,47 @@ mod test {
         // queue carrying burned-share obligations, no liability recorded.
         env.as_contract(&f.vault_id, || {
             let mut queue: Map<u64, WithdrawalRequest> = Map::new(&env);
-            queue.set(0, WithdrawalRequest {
-                id: 0, user: alice.clone(), xlm_amount: 9_848_024,
-                unlock_ledger: 1, claimed: false,
-            });
-            queue.set(1, WithdrawalRequest {
-                id: 1, user: alice.clone(), xlm_amount: 9_997_655,
-                unlock_ledger: 1, claimed: false,
-            });
-            queue.set(2, WithdrawalRequest {
-                id: 2, user: alice.clone(), xlm_amount: 18_269_206,
-                unlock_ledger: 1, claimed: false,
-            });
+            queue.set(
+                0,
+                WithdrawalRequest {
+                    id: 0,
+                    user: alice.clone(),
+                    xlm_amount: 9_848_024,
+                    unlock_ledger: 1,
+                    claimed: false,
+                },
+            );
+            queue.set(
+                1,
+                WithdrawalRequest {
+                    id: 1,
+                    user: alice.clone(),
+                    xlm_amount: 9_997_655,
+                    unlock_ledger: 1,
+                    claimed: false,
+                },
+            );
+            queue.set(
+                2,
+                WithdrawalRequest {
+                    id: 2,
+                    user: alice.clone(),
+                    xlm_amount: 18_269_206,
+                    unlock_ledger: 1,
+                    claimed: false,
+                },
+            );
             // Already settled: must not be counted.
-            queue.set(3, WithdrawalRequest {
-                id: 3, user: alice.clone(), xlm_amount: 10_000_000,
-                unlock_ledger: 1, claimed: true,
-            });
+            queue.set(
+                3,
+                WithdrawalRequest {
+                    id: 3,
+                    user: alice.clone(),
+                    xlm_amount: 10_000_000,
+                    unlock_ledger: 1,
+                    claimed: true,
+                },
+            );
             set_legacy_queue(&env, &queue);
             env.storage().instance().remove(&DataKey::MigratedV2);
             write_i128(&env, &DataKey::PendingWithdrawals, 0);
@@ -1635,7 +1706,9 @@ mod test {
 
         // Stand in for the state mid-loan.
         env.as_contract(&f.vault_id, || {
-            env.storage().instance().set(&DataKey::FlashLoanActive, &true);
+            env.storage()
+                .instance()
+                .set(&DataKey::FlashLoanActive, &true);
         });
 
         f.vault.deposit(&user, &10_0000000);
@@ -1674,11 +1747,21 @@ mod test {
 
         // Awkward, non-round amounts, interleaved, to shake out rounding.
         let steps: [(u32, i128); 8] = [
-            (1, 33_3333333), (2, 7_7777777), (0, 12_1212121), (1, 91_9191919),
-            (2, 3_1415926), (0, 44_4444444), (1, 1_0000001), (2, 88_8888888),
+            (1, 33_3333333),
+            (2, 7_7777777),
+            (0, 12_1212121),
+            (1, 91_9191919),
+            (2, 3_1415926),
+            (0, 44_4444444),
+            (1, 1_0000001),
+            (2, 88_8888888),
         ];
         for (who, amount) in steps {
-            let user = match who { 0 => &a, 1 => &b, _ => &c };
+            let user = match who {
+                0 => &a,
+                1 => &b,
+                _ => &c,
+            };
             f.vault.deposit(user, &amount);
             let after = f.vault.get_exchange_rate();
             assert!(after <= rate + 1, "deposit raised the rate");
@@ -1698,7 +1781,10 @@ mod test {
         let assets = f.vault.total_assets();
         let supply = f.vault.total_sxlm_supply();
         assert!(assets >= 0);
-        assert!(f.xlm.balance(&f.vault_id) >= assets, "shares outrun the balance");
+        assert!(
+            f.xlm.balance(&f.vault_id) >= assets,
+            "shares outrun the balance"
+        );
         assert!(supply >= MINIMUM_LIQUIDITY, "dead shares were redeemed");
     }
 
@@ -1789,7 +1875,11 @@ mod test {
         }
         let before = f.vault.withdrawal_count();
         f.vault.request_withdrawal(&user, &f.sxlm.balance(&user));
-        assert_eq!(f.vault.withdrawal_count(), before + 1, "withdrawal was not queued");
+        assert_eq!(
+            f.vault.withdrawal_count(),
+            before + 1,
+            "withdrawal was not queued"
+        );
         (user, before)
     }
 
@@ -1817,7 +1907,10 @@ mod test {
         assert_eq!(f.xlm.balance(&alice), owed);
         assert_eq!(f.vault.pending_withdrawals(), 0);
         assert_eq!(f.vault.get_user_withdrawals(&alice).len(), 0);
-        assert!(f.vault.try_get_withdrawal(&id).is_err(), "claimed request still stored");
+        assert!(
+            f.vault.try_get_withdrawal(&id).is_err(),
+            "claimed request still stored"
+        );
         assert!(
             f.vault.try_claim_withdrawal(&alice, &id).is_err(),
             "a request was paid twice"
@@ -1899,7 +1992,11 @@ mod test {
         env.budget().reset_default();
         f.vault.claim_withdrawal(&user, &id);
         let used = env.budget().cpu_instruction_cost();
-        assert!(used < 10_000_000, "claim cost {} grew with queue size", used);
+        assert!(
+            used < 10_000_000,
+            "claim cost {} grew with queue size",
+            used
+        );
     }
 
     /// The live vault: five legacy requests, ids 0-4, three unclaimed and
@@ -1910,16 +2007,21 @@ mod test {
             let mut queue: Map<u64, WithdrawalRequest> = Map::new(env);
             let amounts = [9_848_024i128, 9_997_655, 18_269_206, 10_000_000, 5_000_000];
             for (i, amount) in amounts.iter().enumerate() {
-                queue.set(i as u64, WithdrawalRequest {
-                    id: i as u64,
-                    user: owner.clone(),
-                    xlm_amount: *amount,
-                    unlock_ledger: 1,
-                    claimed: i >= 3,
-                });
+                queue.set(
+                    i as u64,
+                    WithdrawalRequest {
+                        id: i as u64,
+                        user: owner.clone(),
+                        xlm_amount: *amount,
+                        unlock_ledger: 1,
+                        claimed: i >= 3,
+                    },
+                );
             }
             set_legacy_queue(env, &queue);
-            env.storage().instance().set(&DataKey::WithdrawalCounter, &5u64);
+            env.storage()
+                .instance()
+                .set(&DataKey::WithdrawalCounter, &5u64);
             write_i128(env, &DataKey::PendingWithdrawals, 38_114_885);
         });
         f.xlm_admin.mint(&f.vault_id, &38_114_885);
@@ -1942,7 +2044,10 @@ mod test {
         assert_eq!(f.vault.legacy_queue_len(), 4);
         assert_eq!(f.vault.pending_withdrawals(), 38_114_885 - 9_848_024);
         assert!(f.vault.try_claim_withdrawal(&owner, &0).is_err());
-        assert!(f.vault.try_claim_withdrawal(&owner, &3).is_err(), "settled legacy request paid again");
+        assert!(
+            f.vault.try_claim_withdrawal(&owner, &3).is_err(),
+            "settled legacy request paid again"
+        );
     }
 
     #[test]
@@ -1956,14 +2061,22 @@ mod test {
         assert_eq!(f.vault.migrate_withdrawals(&2), 3);
         assert_eq!(f.vault.migrate_withdrawals(&2), 1);
         assert_eq!(f.vault.migrate_withdrawals(&2), 0);
-        assert_eq!(f.vault.migrate_withdrawals(&2), 0, "a second run must be a no-op");
+        assert_eq!(
+            f.vault.migrate_withdrawals(&2),
+            0,
+            "a second run must be a no-op"
+        );
         assert_eq!(f.vault.legacy_queue_len(), 0);
 
         let open = f.vault.get_user_withdrawals(&owner);
         assert_eq!(open.len(), 3);
         let total: i128 = open.iter().map(|r| r.xlm_amount).sum();
         assert_eq!(total, 38_114_885);
-        assert_eq!(f.vault.pending_withdrawals(), pending, "migration moved value");
+        assert_eq!(
+            f.vault.pending_withdrawals(),
+            pending,
+            "migration moved value"
+        );
         assert!(f.vault.try_get_withdrawal(&3).is_err());
 
         env.ledger().with_mut(|l| l.sequence_number += 10);
@@ -1984,7 +2097,11 @@ mod test {
         let f = setup(&env);
 
         f.vault.set_cooldown_period(&100);
-        assert_eq!(env.auths()[0].0, f.admin, "before governance the admin sets it");
+        assert_eq!(
+            env.auths()[0].0,
+            f.admin,
+            "before governance the admin sets it"
+        );
 
         let gov = Address::generate(&env);
         f.vault.set_governance(&gov);
@@ -2041,7 +2158,9 @@ mod test {
         let env = Env::default();
         env.mock_all_auths();
         let admin = Address::generate(&env);
-        let native = env.register_stellar_asset_contract_v2(admin.clone()).address();
+        let native = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
         let sxlm = env.register_contract(None, MockSxlm);
         let vault_id = env.register_contract(None, VaultContract);
         env.as_contract(&vault_id, || {
@@ -2129,7 +2248,11 @@ mod test {
                 env.budget().reset_unlimited();
                 f.vault.set_param(&symbol_short!("wd_fee"), &withdrawal_fee);
                 let users = (0..USERS).map(|_| funded_user(&f, 0)).collect();
-                Run { f, users, allow_donations }
+                Run {
+                    f,
+                    users,
+                    allow_donations,
+                }
             }
 
             fn rate(&self) -> i128 {
@@ -2202,10 +2325,16 @@ mod test {
                         open += r.xlm_amount;
                     }
                 }
-                assert_eq!(pending, open, "pending liability drifted from open requests");
+                assert_eq!(
+                    pending, open,
+                    "pending liability drifted from open requests"
+                );
 
                 // Solvent: everything owed is held or deployed.
-                assert!(idle + deployed >= pending + fees, "vault owes more than it holds");
+                assert!(
+                    idle + deployed >= pending + fees,
+                    "vault owes more than it holds"
+                );
             }
         }
 
@@ -2326,8 +2455,8 @@ mod test {
 mod storage_key_encoding {
     use super::*;
     use soroban_sdk::testutils::storage::Instance;
-    use soroban_sdk::{Env, TryFromVal};
     use soroban_sdk::xdr::{ScVal, ScVec};
+    use soroban_sdk::{Env, TryFromVal};
 
     /// Upgrading a live contract keeps its storage, so whether this migration is
     /// safe turns on how a `contracttype` enum encodes its key: by variant NAME
@@ -2343,7 +2472,9 @@ mod storage_key_encoding {
         let id = env.register_contract(None, VaultContract);
 
         env.as_contract(&id, || {
-            env.storage().instance().set(&DataKey::DeployedToStrategies, &7i128);
+            env.storage()
+                .instance()
+                .set(&DataKey::DeployedToStrategies, &7i128);
         });
 
         let found_by_name = env.as_contract(&id, || {

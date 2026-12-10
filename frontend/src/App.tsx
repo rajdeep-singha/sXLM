@@ -1,14 +1,17 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, Link } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Dashboard from './pages/Dashboard';
-import Stake from './pages/Stake';
-import Withdraw from './pages/Withdraw';
-import Lending from './pages/Lending';
-import Liquidity from './pages/Liquidity';
-import Governance from './pages/Governance';
-import Analytics from './pages/Analytics';
-import Docs from './pages/Docs';
-import Career from './pages/Career';
+
+// Each page loads on first visit, so the landing page does not ship every page's code.
+const Stake = lazy(() => import('./pages/Stake'));
+const Withdraw = lazy(() => import('./pages/Withdraw'));
+const Lending = lazy(() => import('./pages/Lending'));
+const Liquidity = lazy(() => import('./pages/Liquidity'));
+const Governance = lazy(() => import('./pages/Governance'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Docs = lazy(() => import('./pages/Docs'));
+const Career = lazy(() => import('./pages/Career'));
 
 function App() {
   const location = useLocation();
@@ -19,6 +22,7 @@ function App() {
     <div className="flex flex-col bg-[#F5F5F5] min-h-screen">
       {!hideNav && <Navbar />}
       <main className={isHome || hideNav ? '' : 'pt-[60px]'}>
+        <Suspense fallback={<div className="min-h-[60vh]" />}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/stake" element={<Stake />} />
@@ -31,6 +35,7 @@ function App() {
           <Route path="/career" element={<Career />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </main>
     </div>
   );

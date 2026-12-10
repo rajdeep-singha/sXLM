@@ -7,9 +7,8 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 /* ──────────────────────────────────────────────────────────────────────────
  * Job openings
  *
- * TODO: replace these placeholder roles with the real list. Each opening's
- * `title` is stored on the application row so you know which role was applied
- * to. `id` just needs to be unique/stable.
+ * Open roles. Each opening's `title` is stored on the application row so it
+ * is clear which role was applied to; `id` must be unique and stable.
  * ────────────────────────────────────────────────────────────────────────── */
 interface Opening {
   id: string;

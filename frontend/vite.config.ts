@@ -17,4 +17,17 @@ export default defineConfig({
       '@': '/src',
     },
   },
+  build: {
+    // The Stellar SDK is a single ~680 kB library in its own chunk; app code stays small.
+    chunkSizeWarningLimit: 750,
+    rollupOptions: {
+      output: {
+        // Keep large libraries in their own cached chunks, separate from app code.
+        manualChunks: {
+          stellar: ['@stellar/stellar-sdk', '@stellar/freighter-api'],
+          react: ['react', 'react-dom', 'react-router-dom'],
+        },
+      },
+    },
+  },
 });

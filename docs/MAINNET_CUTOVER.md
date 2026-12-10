@@ -1,8 +1,12 @@
 # Mainnet Cutover: Multisig, Version 3, Governance
 
+**Completed on mainnet on 2026-12-10.** Every transaction is listed in `docs/DEPLOYMENT_REGISTER.md`
+(*Mainnet cutover*), and `scripts/cutover/check-mainnet.sh after` passes all 20 checks. This page
+remains the procedure for any future upgrade done the same way.
+
 The order is fixed: each phase depends on the one before. Every command builds, signs or checks
 something; nothing here signs with a key that is not yours to hold. Rehearsed end to end on testnet
-(`docs/evidence/testnet-rehearsal.md`).
+with the release binaries (`docs/evidence/testnet-rehearsal-release.md`).
 
 ```bash
 export VAULT=CDYXKWVDGEVA6OSIGN7GRAPPRN6AKID35OJL5ZZQIBCMECZ35KGL45PS
