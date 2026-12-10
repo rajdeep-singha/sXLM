@@ -1,5 +1,22 @@
 const MAINNET_PASSPHRASE = 'Public Global Stellar Network ; September 2015';
-const networkPassphrase: string = import.meta.env.VITE_NETWORK_PASSPHRASE || MAINNET_PASSPHRASE;
+const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015';
+
+/**
+ * The network passphrase must match the network byte for byte, so only the two
+ * real values are accepted. A mistyped setting (a missing space, a stray comma)
+ * is mapped to the network it names instead of being used as is: anything
+ * mentioning "Test" is testnet, everything else is mainnet.
+ */
+function canonicalPassphrase(configured: string | undefined): string {
+  const value = (configured ?? '').trim();
+  if (value === MAINNET_PASSPHRASE || value === TESTNET_PASSPHRASE) return value;
+  if (value) {
+    console.warn(`VITE_NETWORK_PASSPHRASE "${value}" is not a Stellar network passphrase; using the closest match`);
+  }
+  return /test/i.test(value) ? TESTNET_PASSPHRASE : MAINNET_PASSPHRASE;
+}
+
+const networkPassphrase: string = canonicalPassphrase(import.meta.env.VITE_NETWORK_PASSPHRASE);
 const onMainnet = networkPassphrase === MAINNET_PASSPHRASE;
 
 /**
