@@ -27,7 +27,7 @@ Addresses are unchanged since first deployment on 2026-02-23.
 |---|---|
 | Frontend | stellofi.com on Vercel, deployed from `main` by GitHub Actions |
 | Backend | sxlm.onrender.com on Render, deploy hook from GitHub Actions; kept awake by `.github/workflows/keep-alive.yml` |
-| Soroban RPC | Chainstack (primary, dedicated node), then `mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`, `rpc.lightsail.network`, in failover order (`STELLAR_RPC_URLS`) |
+| Soroban RPC | Ankr (paid, primary), then a Chainstack node, `mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`, `rpc.lightsail.network`, in failover order (`STELLAR_RPC_URLS`) |
 | Horizon | Failover across `horizon.stellar.org`, `horizon.stellar.lobstr.co` |
 | Monitoring | Eight alert rules to Slack every 5 minutes (`docs/OPERATIONS.md`) |
 | Strategy addresses | None. No capital is deployed to any external protocol |
@@ -165,14 +165,17 @@ reserves and lending debt unchanged across the cutover (debt +143 stroops of acc
 
 | Signer | Address | Weight |
 |---|---|---|
-| A | `GC4G2F3NSCY7YWHATTS3SAPBUP473EJW4GNDQEPRILMBGXUPMPKHH2ZY` | 1 |
-| B | `GBNXCRKTSUJ6AWUL7EPFS6G57MBD3KPAXNUGPBCMGP5GOU5GFVQQWSOC` | 1 |
-| C (offline backup) | `GBOI5IRI7KP66VNUWVRCU3QCUUBD7YYDTS7TNQCN3GFZ5PL6WQKWQVDI` | 1 |
-| Previous admin key | `GDWXTIIROGCVBSNQMBJFH6HOWQ4YSRVMKSUS53CH6MP56WSWD6J4VZ5N` | 0 |
+| Signer | Holder | Address | Weight |
+|---|---|---|---|
+| A | First team member, own device; recovery phrase on paper | `GDCEFI2CO3VYKNCICK56DUWKXFIIKWYHH5BNLDBNACNCRO3A6UC34QB6` | 1 |
+| B | Second team member, own device | `GBW4RA3IBS5PU6JDMK2C4JZY644VWOBKIXQLG3K5AD6PI5AS4B2MCYME` | 1 |
+| C | Backup; recovery phrase split, words 1–12 with A's holder and 13–24 with B's holder, on paper | `GAWIGWFPGAZDW6O2PGKJMM5YXMXNYOKYT27E72O25EXB6AHPTCSF2PMZ` | 1 |
+| Previous admin key | — | `GDWXTIIROGCVBSNQMBJFH6HOWQ4YSRVMKSUS53CH6MP56WSWD6J4VZ5N` | 0 |
 
-Thresholds low, medium and high are 2. Signer B is to be replaced by a key generated on the second
-team member's own device, and signer C's seed moved to offline storage; both are single rotation
-transactions signed by two signers (`docs/OPERATIONS.md`, *Admin key compromise*).
+Thresholds low, medium and high are 2. No person holds two signing keys: C can be rebuilt only by
+both team members together, so any admin action needs both of them, or one of them plus the joint
+backup. The keys used during the cutover on 2026-12-10 (temporary B `GBNXCRKT…WSOC`, first backup
+`GBOI5IRI…VDI` and first A `GC4G2F3N…H2ZY`) were replaced the same day and have no weight.
 
 ### Transactions
 
@@ -195,6 +198,9 @@ transactions signed by two signers (`docs/OPERATIONS.md`, *Admin key compromise*
 | `set_governance` token | `44ee16dcbbf634496f25e1a799255de68c8ec6e46067b1ddfb4d35c99d687f86` |
 | `set_governance` lending | `71faedaa74384e0458e47fe10eb90f6952963678c90f2849988cf1a5257c9655` |
 | `set_governance` LP pool | `3303df19f128467f9b253e11e09ac129626f7a9b53fa8f072407951d095f111b` |
+| Signer B replaced by the second team member's key (signed by A and C) | `a693cfdb6fab15ae7dfdae29f17445580e28195def30f6152b54988fa6abd59c` |
+| Backup signer C replaced; its phrase split between the two team members (signed by A and B) | `15a7ca8a43405580495e7e23c2e560112dac92770e5e54a8a19ff1de501ad23f` |
+| Signer A replaced by a key with a paper recovery phrase (signed by A and C) | `10a59aaf118a25fc2b15ab05100de4747719c45d9ffa5d8aeafb65f87061b675` |
 
 Governance requires 100 sXLM to open a proposal; the team deposit above was made first so parameters
 remain changeable. The LP pool's protocol fee now reads its 5 bps default.
