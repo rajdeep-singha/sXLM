@@ -41,12 +41,14 @@ sent a transaction.
 
 Every backend call goes through `backend/src/stellar/network.ts`. Endpoints are tried in order; one
 that is unreachable, times out, or answers 5xx/429 is skipped for 60 seconds. An answer from a
-reachable endpoint, including an error, is returned as is. Resubmitting a signed transaction to a
+reachable endpoint, including an error, is returned as is, with one exception: "account not found"
+is checked against the other endpoints before it is believed, because a load-balanced node that is
+briefly out of sync answers the same way (seen on 2026-12-10, when it failed one keeper cycle). Resubmitting a signed transaction to a
 second provider is safe: the network applies a hash once.
 
 | Setting | Default on mainnet |
 |---|---|
-| `STELLAR_RPC_URLS` | `mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`, `rpc.lightsail.network` |
+| `STELLAR_RPC_URLS` | Production: OnFinality first, then the three public defaults. Defaults: `mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`, `rpc.lightsail.network` |
 | `STELLAR_HORIZON_URLS` | `horizon.stellar.org`, `horizon.stellar.lobstr.co` |
 
 A paid provider goes first in `STELLAR_RPC_URLS` once contracted. The frontend reads balances and
@@ -217,7 +219,7 @@ The cutover procedure is in `docs/MAINNET_CUTOVER.md`.
 |---|---|---|
 | Contract tests | 122 passing | Unit, attack-path and property tests across five contracts |
 | Property tests | present | Rate never falls; rate never rises without inflow; deposit/withdraw symmetry; queue liability equals open requests; claims pay exactly once; debts add up across random borrow/repay/liquidate/rate-change sequences |
-| Backend tests | 76 passing | Multisig plan rules, keeper permissions, alert rules, failover against live HTTP endpoints, transaction resubmission |
+| Backend tests | 78 passing | Multisig plan rules, keeper permissions, alert rules, failover against live HTTP endpoints, transaction resubmission |
 | Upgrade path | rehearsed | Mainnet WASM deployed on testnet, upgraded to version 3 through the multisig, state compared before and after (`docs/evidence/testnet-rehearsal.md`) |
 | Storage migration | proven | Every contract reads the exact mainnet storage of 2026-11-23 correctly with no migration call (tests named `reads_the_live_mainnet_storage_unchanged`) |
 | Reentrancy | guarded | Flash loans block deposits, withdrawals and claims for their duration |

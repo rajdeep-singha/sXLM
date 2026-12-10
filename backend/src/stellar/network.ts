@@ -139,11 +139,34 @@ export function createFailoverRpc(urls: string[], label = "rpc"): rpc.Server & {
   const servers = new Map(urls.map((u) => [u, new rpc.Server(u, serverOptions(u))]));
   const first = servers.get(urls[0]!)!;
 
+  /**
+   * "Account not found" from one provider is not proof the account is missing:
+   * a load-balanced node that is briefly out of sync answers the same way (seen
+   * on mainnet 2026-12-10, failing a whole keeper cycle). Before accepting it,
+   * ask the other endpoints; an account that exists anywhere exists.
+   */
+  async function getAccountConfirmed(args: unknown[]): Promise<unknown> {
+    try {
+      return await failover.run((url) => servers.get(url)!.getAccount(args[0] as string));
+    } catch (err) {
+      if (!/account not found/i.test((err as Error)?.message ?? "")) throw err;
+      for (const url of urls) {
+        try {
+          return await servers.get(url)!.getAccount(args[0] as string);
+        } catch {
+          // not found here either, or unreachable: try the next endpoint
+        }
+      }
+      throw err;
+    }
+  }
+
   return new Proxy(first, {
     get(target, prop, receiver) {
       if (prop === "failover") return failover;
       const value = Reflect.get(target, prop, receiver);
       if (typeof value !== "function") return value;
+      if (prop === "getAccount") return (...args: unknown[]) => getAccountConfirmed(args);
       return (...args: unknown[]) =>
         failover.run((url) => {
           const server = servers.get(url)!;
