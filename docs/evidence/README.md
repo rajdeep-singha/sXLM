@@ -29,7 +29,7 @@ Where the evidence for each piece of the production-readiness work lives, as of 
 | One recorded test fire per alert | Seven `[TEST]` messages delivered to Slack `#stellofi-alerts`, 2026-11-30 14:19:47–14:19:49 UTC | Done |
 | Two or more RPC and Horizon endpoints | Three RPC and two Horizon endpoints by default (`backend/src/config/index.ts`); frontend the same | Done |
 | Forced primary failure still completes a read | `backend/tests/network.test.ts`: refused, 503 and dropped primary endpoints, call completes on the fallback; observed live when `mainnet.sorobanrpc.com` refused connections on 2026-11-23 | Done |
-| Dedicated RPC provider | OnFinality Stellar mainnet endpoint, first of four in `STELLAR_RPC_URLS`; live on the backend from 2026-12-10 10:47 UTC (`/health` endpoints) | Done |
+| Dedicated RPC provider | Chainstack Stellar mainnet node, first of four in `STELLAR_RPC_URLS`, three public providers behind it; live on the backend from 2026-12-10 11:32 UTC (`/health` endpoints) | Done |
 
 ## 3. Withdrawal-queue scale, property tests, source verification
 
