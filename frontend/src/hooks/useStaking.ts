@@ -287,7 +287,7 @@ export function useStaking(): UseStakingReturn {
         return false;
       }
     },
-    [isConnected, publicKey, signTransaction, getAuthHeaders]
+    [isConnected, publicKey, signTransaction, getAuthHeaders, refreshBalance]
   );
 
   const fetchPendingWithdrawals = useCallback(async () => {

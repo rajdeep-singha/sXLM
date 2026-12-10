@@ -14,10 +14,10 @@ An XLM vault on Stellar, built on Soroban. Deposit XLM to receive **sXLM**, a sh
 | [Accounting and Permission Review](docs/ACCOUNTING_REVIEW.md) | Findings from the August 2026 review and how each was resolved |
 | [Operations Pack](docs/OPERATIONS.md) | Alerts, RPC failover, keeper and incident runbooks, admin multisig, audit readiness |
 | [Mainnet Cutover](docs/MAINNET_CUTOVER.md) | Step-by-step: multisig conversion, verified version-3 upgrade, governance wiring |
-| [Testnet Rehearsal](docs/evidence/testnet-rehearsal.md) | The cutover run end to end on testnet, with every transaction |
+| [Testnet Rehearsal](docs/evidence/testnet-rehearsal-release.md) | The cutover run end to end on testnet with the release binaries, with every transaction |
 
 ---
-## User FeedBack
+## User feedback
 <img width="1173" height="736" alt="image" src="https://github.com/user-attachments/assets/0795de6d-ccb6-47c9-9c8e-1b6c800fd3c8" />
 
 ## Architecture
@@ -250,7 +250,7 @@ StelloFi/
 
 ## Deployment
 
-- **Backend:** `backend/nixpacks.toml` defines build and start (Prisma generate, build, migrate deploy, then `node dist/index.js`). Use with Nixpacks or adapt for your platform.
+- **Backend:** runs on Render. `backend/Dockerfile` installs dependencies, generates the Prisma client and builds TypeScript; the container applies migrations (`prisma migrate deploy`) and starts `node dist/index.js`. `backend/docker-compose.yml` starts Postgres and Redis for local development.
 - **Frontend:** Build with `npm run build` and serve the `dist/` output with any static host; set `VITE_API_URL` to your backend URL.
 - **Contracts:** Deploy each contract to your target Stellar network and record contract IDs in backend and frontend env.
 

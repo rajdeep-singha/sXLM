@@ -1,7 +1,6 @@
 # Production Readiness — Evidence Index
 
-Where the evidence for each piece of the production-readiness work lives. "Pending" items need a signature or an account only
-the team holds; the procedure for each is in `docs/MAINNET_CUTOVER.md`.
+Where the evidence for each piece of the production-readiness work lives, as of 2026-12-10.
 
 ## 1. Admin multisig, keeper split, governance wiring
 
@@ -14,9 +13,9 @@ the team holds; the procedure for each is in `docs/MAINNET_CUTOVER.md`.
 | Multisig rehearsal: conversion, one signature refused, two accepted | `docs/evidence/testnet-rehearsal.md`, sections 2–4 | Done on testnet |
 | Admin rotation available on all five contracts | `set_admin` in every contract, two-party; tests `admin_rotation_needs_both_keys` | Done in version 3 |
 | Governance bypass closed | Tests `legacy_setters_answer_to_governance_once_set` (lending), `the_cooldown_setter_answers_to_governance_once_set` (vault), `parameters_answer_to_governance_once_set` (LP); rehearsal section 5 | Done in version 3 |
-| `set_governance` on vault, token, lending, LP pool | Rehearsal section 5 (testnet hashes) | Mainnet pending: cutover step 6 |
+| `set_governance` on vault, token, lending, LP pool | `docs/DEPLOYMENT_REGISTER.md`, *Mainnet cutover* (four mainnet hashes); rehearsal section 5 | Done on mainnet, 2026-12-10 |
 | Governance proposal executed end to end | Rehearsal section 6 | Done on testnet |
-| Mainnet conversion and upgrade hashes | `docs/DEPLOYMENT_REGISTER.md` after cutover | Pending: signers |
+| Mainnet conversion and upgrade hashes | `docs/DEPLOYMENT_REGISTER.md`, *Mainnet cutover*; `scripts/cutover/check-mainnet.sh after`: 20 of 20 | Done on mainnet, 2026-12-10 |
 | Recovery runbook | `docs/OPERATIONS.md`, *Admin key compromise* | Done |
 | Timed compromise-recovery drill | Rehearsal section 8 (seconds from decision to verified rotation) | Done on testnet |
 
@@ -27,20 +26,20 @@ the team holds; the procedure for each is in `docs/MAINNET_CUTOVER.md`.
 | Six alerts plus solvency, each with a threshold | `backend/src/monitor/checks.ts`; table in `docs/OPERATIONS.md` | Done |
 | Every threshold unit-tested | `backend/tests/monitor.test.ts` | Done |
 | Live evaluation against mainnet | `npm run alerts -- check` on 2026-11-23: three stale withdrawals, 88.68% utilisation, silent keeper | Done |
-| One recorded test fire per alert | `npm run alerts -- test-fire all` output | Pending: needs `SLACK_WEBHOOK_URL` or `ALERT_WEBHOOK_URL` |
+| One recorded test fire per alert | Seven `[TEST]` messages delivered to Slack `#stellofi-alerts`, 2026-11-30 14:19:47–14:19:49 UTC | Done |
 | Two or more RPC and Horizon endpoints | Three RPC and two Horizon endpoints by default (`backend/src/config/index.ts`); frontend the same | Done |
 | Forced primary failure still completes a read | `backend/tests/network.test.ts`: refused, 503 and dropped primary endpoints, call completes on the fallback; observed live when `mainnet.sorobanrpc.com` refused connections on 2026-11-23 | Done |
-| 30 days of a paid RPC plan | Provider choice and purchase | Pending: team decision |
+| Dedicated RPC provider | OnFinality Stellar mainnet endpoint, first in `STELLAR_RPC_URLS` | In progress |
 
 ## 3. Withdrawal-queue scale, property tests, source verification
 
 | Evidence | Where | State |
 |---|---|---|
 | Queue storage that stays callable as entries grow | Vault version 3; test `claims_stay_cheap_as_requests_accumulate` (400 requests, flat claim cost) | Done in version 3 |
-| Legacy queue migration | `migrate_withdrawals`; tests seeded with the five mainnet entries | Done in version 3 |
+| Legacy queue migration | `migrate_withdrawals`; tests seeded with the five mainnet entries; run on mainnet 2026-12-10 (`docs/DEPLOYMENT_REGISTER.md`) | Done on mainnet |
 | Property tests: deposit-withdraw symmetry, rate never rises without inflow, queue liability | `contracts/vault/src/lib.rs` `mod properties`; `contracts/lending/src/lib.rs` `mod properties` | Done; run in CI |
 | Upgrade safety against live storage | Tests `reads_the_live_mainnet_storage_unchanged` and `the_live_pool_resumes_protocol_fees_after_upgrade` | Done |
-| State preserved across the upgrade | Rehearsal section 3, before/after comparison | Done on testnet |
+| State preserved across the upgrade | Rehearsal section 3; on mainnet, `check-mainnet.sh` before/after: exchange rate and LP reserves unchanged | Done on mainnet |
 | Verifiable release build | Tag `contracts-v0.3.0`: five releases, each WASM attested by `stellar-expert/soroban-build-workflow`; hashes in `docs/DEPLOYMENT_REGISTER.md` | Done |
 | Rehearsal with the release files | `docs/evidence/testnet-rehearsal-release.md`: 52 checks passed, 0 failed (2026-11-25) | Done on testnet |
-| Verified source shown for the live contracts | stellar.expert after the mainnet upgrade | Pending: mainnet upgrade |
+| Live contracts run the attested release | All five mainnet contracts' code equals the release SHA-256 (`check-mainnet.sh after`); upgraded 2026-12-10 | Done |

@@ -39,9 +39,9 @@ const DEFAULT_LIQUIDATION_FEE_BPS: i128 = 100; // 1%
 // 30 days  ≈  518_400 ledgers
 // 180 days ≈ 3_110_400 ledgers
 const INSTANCE_LIFETIME_THRESHOLD: u32 = 100_800; // ~7 days
-const INSTANCE_BUMP_AMOUNT: u32 = 518_400;        // bump to ~30 days
-const USER_LIFETIME_THRESHOLD: u32 = 518_400;     // ~30 days
-const USER_BUMP_AMOUNT: u32 = 3_110_400;          // bump to ~180 days
+const INSTANCE_BUMP_AMOUNT: u32 = 518_400; // bump to ~30 days
+const USER_LIFETIME_THRESHOLD: u32 = 518_400; // ~30 days
+const USER_BUMP_AMOUNT: u32 = 3_110_400; // bump to ~180 days
 
 #[derive(Clone)]
 #[contracttype]
@@ -138,7 +138,11 @@ fn read_liquidation_threshold(env: &Env) -> i128 {
 
 /// Authorise a parameter change: governance once configured, admin until then.
 fn require_param_authority(env: &Env) {
-    match env.storage().instance().get::<DataKey, Address>(&DataKey::Governance) {
+    match env
+        .storage()
+        .instance()
+        .get::<DataKey, Address>(&DataKey::Governance)
+    {
         Some(gov) => gov.require_auth(),
         None => read_admin(env).require_auth(),
     }
@@ -227,7 +231,9 @@ fn accrue_interest(env: &Env) {
             // First touch, including the first call after upgrading from a build
             // without interest. Start the clock here so nobody is charged for
             // time the contract could not account for.
-            env.storage().instance().set(&DataKey::LastAccrualLedger, &now);
+            env.storage()
+                .instance()
+                .set(&DataKey::LastAccrualLedger, &now);
             return;
         }
     };
@@ -235,7 +241,9 @@ fn accrue_interest(env: &Env) {
     if now <= last {
         return;
     }
-    env.storage().instance().set(&DataKey::LastAccrualLedger, &now);
+    env.storage()
+        .instance()
+        .set(&DataKey::LastAccrualLedger, &now);
 
     let scaled_total = read_i128(env, &DataKey::TotalBorrowed);
     let index = read_borrow_index(env);
@@ -245,8 +253,8 @@ fn accrue_interest(env: &Env) {
     }
 
     let elapsed = (now - last) as i128;
-    let growth = index * rate_bps * elapsed * SECONDS_PER_LEDGER
-        / (BPS_DENOMINATOR * SECONDS_PER_YEAR);
+    let growth =
+        index * rate_bps * elapsed * SECONDS_PER_LEDGER / (BPS_DENOMINATOR * SECONDS_PER_YEAR);
     if growth <= 0 {
         return;
     }
@@ -255,9 +263,15 @@ fn accrue_interest(env: &Env) {
     let new_index = index + growth;
     let debt_after = scaled_total * new_index / RATE_PRECISION;
 
-    env.storage().instance().set(&DataKey::BorrowIndex, &new_index);
+    env.storage()
+        .instance()
+        .set(&DataKey::BorrowIndex, &new_index);
     let accrued = read_i128(env, &DataKey::InterestAccrued);
-    write_i128(env, &DataKey::InterestAccrued, accrued + (debt_after - debt_before));
+    write_i128(
+        env,
+        &DataKey::InterestAccrued,
+        accrued + (debt_after - debt_before),
+    );
 }
 
 /// Total outstanding debt in XLM, including accrued interest.
@@ -266,7 +280,11 @@ fn read_total_borrowed(env: &Env) -> i128 {
 }
 
 fn write_total_borrowed(env: &Env, val: i128) {
-    write_i128(env, &DataKey::TotalBorrowed, val * RATE_PRECISION / read_borrow_index(env));
+    write_i128(
+        env,
+        &DataKey::TotalBorrowed,
+        val * RATE_PRECISION / read_borrow_index(env),
+    );
 }
 
 fn read_user_borrowed(env: &Env, user: &Address) -> i128 {
@@ -323,37 +341,68 @@ fn apply_param(env: &Env, key: Symbol, value: i128) {
     accrue_interest(env);
 
     if key == soroban_sdk::symbol_short!("coll_fact") {
-        assert!(value > 0 && value <= BPS_DENOMINATOR, "collateral factor out of range");
+        assert!(
+            value > 0 && value <= BPS_DENOMINATOR,
+            "collateral factor out of range"
+        );
         assert!(
             value <= read_liquidation_threshold(env),
             "collateral factor above liquidation threshold"
         );
-        env.storage().instance().set(&DataKey::CollateralFactorBps, &value);
+        env.storage()
+            .instance()
+            .set(&DataKey::CollateralFactorBps, &value);
     } else if key == soroban_sdk::symbol_short!("liq_thres") {
-        assert!(value > 0 && value <= BPS_DENOMINATOR, "threshold out of range");
+        assert!(
+            value > 0 && value <= BPS_DENOMINATOR,
+            "threshold out of range"
+        );
         assert!(
             value >= read_collateral_factor(env),
             "liquidation threshold below collateral factor"
         );
-        env.storage().instance().set(&DataKey::LiquidationThresholdBps, &value);
+        env.storage()
+            .instance()
+            .set(&DataKey::LiquidationThresholdBps, &value);
     } else if key == soroban_sdk::symbol_short!("bor_rate") {
-        assert!(value >= 0 && value <= BPS_DENOMINATOR, "borrow rate out of range");
-        env.storage().instance().set(&DataKey::BorrowRateBps, &value);
+        assert!(
+            value >= 0 && value <= BPS_DENOMINATOR,
+            "borrow rate out of range"
+        );
+        env.storage()
+            .instance()
+            .set(&DataKey::BorrowRateBps, &value);
     } else if key == soroban_sdk::symbol_short!("liq_fee") {
         // Capped below the seizure bonus so liquidating always pays.
-        assert!(value >= 0 && value < read_liquidation_bonus(env), "liquidation fee too high");
-        env.storage().instance().set(&DataKey::LiquidationFeeBps, &value);
+        assert!(
+            value >= 0 && value < read_liquidation_bonus(env),
+            "liquidation fee too high"
+        );
+        env.storage()
+            .instance()
+            .set(&DataKey::LiquidationFeeBps, &value);
     } else if key == soroban_sdk::symbol_short!("vlt_share") {
-        assert!(value >= 0 && value <= BPS_DENOMINATOR, "vault share out of range");
-        env.storage().instance().set(&DataKey::VaultShareBps, &value);
+        assert!(
+            value >= 0 && value <= BPS_DENOMINATOR,
+            "vault share out of range"
+        );
+        env.storage()
+            .instance()
+            .set(&DataKey::VaultShareBps, &value);
     } else if key == soroban_sdk::symbol_short!("max_util") {
-        assert!(value > 0 && value <= BPS_DENOMINATOR, "utilization out of range");
-        env.storage().instance().set(&DataKey::MaxUtilizationBps, &value);
+        assert!(
+            value > 0 && value <= BPS_DENOMINATOR,
+            "utilization out of range"
+        );
+        env.storage()
+            .instance()
+            .set(&DataKey::MaxUtilizationBps, &value);
     } else {
         panic!("unknown parameter");
     }
 
-    env.events().publish((soroban_sdk::symbol_short!("param"),), (key, value));
+    env.events()
+        .publish((soroban_sdk::symbol_short!("param"),), (key, value));
 }
 
 #[contract]
@@ -372,22 +421,49 @@ impl LendingContract {
         borrow_rate_bps: u32,
         vault: Address,
     ) {
-        let already: bool = env.storage().instance().get(&DataKey::Initialized).unwrap_or(false);
+        let already: bool = env
+            .storage()
+            .instance()
+            .get(&DataKey::Initialized)
+            .unwrap_or(false);
         if already {
             panic!("already initialized");
         }
         env.storage().instance().set(&DataKey::Initialized, &true);
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::SxlmToken, &sxlm_token);
-        env.storage().instance().set(&DataKey::NativeToken, &native_token);
-        env.storage().instance().set(&DataKey::CollateralFactorBps, &(collateral_factor_bps as i128));
-        env.storage().instance().set(&DataKey::LiquidationThresholdBps, &(liquidation_threshold_bps as i128));
-        env.storage().instance().set(&DataKey::BorrowRateBps, &(borrow_rate_bps as i128));
-        env.storage().instance().set(&DataKey::LiquidationBonusBps, &DEFAULT_LIQUIDATION_BONUS_BPS);
-        env.storage().instance().set(&DataKey::MaxUtilizationBps, &DEFAULT_MAX_UTILIZATION_BPS);
-        env.storage().instance().set(&DataKey::BorrowIndex, &RATE_PRECISION);
-        env.storage().instance().set(&DataKey::LastAccrualLedger, &env.ledger().sequence());
-        env.storage().instance().set(&DataKey::VaultShareBps, &DEFAULT_VAULT_SHARE_BPS);
+        env.storage()
+            .instance()
+            .set(&DataKey::SxlmToken, &sxlm_token);
+        env.storage()
+            .instance()
+            .set(&DataKey::NativeToken, &native_token);
+        env.storage().instance().set(
+            &DataKey::CollateralFactorBps,
+            &(collateral_factor_bps as i128),
+        );
+        env.storage().instance().set(
+            &DataKey::LiquidationThresholdBps,
+            &(liquidation_threshold_bps as i128),
+        );
+        env.storage()
+            .instance()
+            .set(&DataKey::BorrowRateBps, &(borrow_rate_bps as i128));
+        env.storage().instance().set(
+            &DataKey::LiquidationBonusBps,
+            &DEFAULT_LIQUIDATION_BONUS_BPS,
+        );
+        env.storage()
+            .instance()
+            .set(&DataKey::MaxUtilizationBps, &DEFAULT_MAX_UTILIZATION_BPS);
+        env.storage()
+            .instance()
+            .set(&DataKey::BorrowIndex, &RATE_PRECISION);
+        env.storage()
+            .instance()
+            .set(&DataKey::LastAccrualLedger, &env.ledger().sequence());
+        env.storage()
+            .instance()
+            .set(&DataKey::VaultShareBps, &DEFAULT_VAULT_SHARE_BPS);
         env.storage().instance().set(&DataKey::Vault, &vault);
         extend_instance(&env);
     }
@@ -423,10 +499,8 @@ impl LendingContract {
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Vault, &vault);
 
-        env.events().publish(
-            (soroban_sdk::symbol_short!("vault_set"),),
-            vault,
-        );
+        env.events()
+            .publish((soroban_sdk::symbol_short!("vault_set"),), vault);
     }
 
     /// Pass accrued interest to the vault, raising the sXLM exchange rate.
@@ -486,13 +560,19 @@ impl LendingContract {
             panic!("governance already set");
         }
         extend_instance(&env);
-        env.storage().instance().set(&DataKey::Governance, &governance);
-        env.events().publish((soroban_sdk::symbol_short!("gov_set"),), governance);
+        env.storage()
+            .instance()
+            .set(&DataKey::Governance, &governance);
+        env.events()
+            .publish((soroban_sdk::symbol_short!("gov_set"),), governance);
     }
 
     pub fn governance(env: Env) -> Address {
         extend_instance(&env);
-        env.storage().instance().get(&DataKey::Governance).expect("governance not configured")
+        env.storage()
+            .instance()
+            .get(&DataKey::Governance)
+            .expect("governance not configured")
     }
 
     /// Apply a governance-approved parameter change.
@@ -512,7 +592,11 @@ impl LendingContract {
     pub fn update_max_utilization(env: Env, new_bps: u32) {
         require_param_authority(&env);
         extend_instance(&env);
-        apply_param(&env, soroban_sdk::symbol_short!("max_util"), new_bps as i128);
+        apply_param(
+            &env,
+            soroban_sdk::symbol_short!("max_util"),
+            new_bps as i128,
+        );
     }
 
     pub fn get_max_utilization(env: Env) -> i128 {
@@ -524,21 +608,33 @@ impl LendingContract {
     pub fn update_collateral_factor(env: Env, new_cf_bps: u32) {
         require_param_authority(&env);
         extend_instance(&env);
-        apply_param(&env, soroban_sdk::symbol_short!("coll_fact"), new_cf_bps as i128);
+        apply_param(
+            &env,
+            soroban_sdk::symbol_short!("coll_fact"),
+            new_cf_bps as i128,
+        );
     }
 
     /// Update the liquidation threshold.
     pub fn update_liquidation_threshold(env: Env, new_lt_bps: u32) {
         require_param_authority(&env);
         extend_instance(&env);
-        apply_param(&env, soroban_sdk::symbol_short!("liq_thres"), new_lt_bps as i128);
+        apply_param(
+            &env,
+            soroban_sdk::symbol_short!("liq_thres"),
+            new_lt_bps as i128,
+        );
     }
 
     /// Update the borrow rate.
     pub fn update_borrow_rate(env: Env, new_rate_bps: u32) {
         require_param_authority(&env);
         extend_instance(&env);
-        apply_param(&env, soroban_sdk::symbol_short!("bor_rate"), new_rate_bps as i128);
+        apply_param(
+            &env,
+            soroban_sdk::symbol_short!("bor_rate"),
+            new_rate_bps as i128,
+        );
     }
 
     /// Transfer the admin role. Both the current and the new admin must sign.
@@ -548,7 +644,8 @@ impl LendingContract {
         new_admin.require_auth();
         extend_instance(&env);
         env.storage().instance().set(&DataKey::Admin, &new_admin);
-        env.events().publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
+        env.events()
+            .publish((soroban_sdk::symbol_short!("admin"),), (admin, new_admin));
     }
 
     pub fn admin(env: Env) -> Address {
@@ -603,7 +700,10 @@ impl LendingContract {
 
         if borrowed > 0 {
             let hf = compute_health_factor(new_collateral, borrowed, cf_bps, er);
-            assert!(hf >= RATE_PRECISION, "withdrawal would make position unhealthy");
+            assert!(
+                hf >= RATE_PRECISION,
+                "withdrawal would make position unhealthy"
+            );
         }
 
         write_user_collateral(&env, &user, new_collateral);
@@ -636,7 +736,10 @@ impl LendingContract {
 
         // max_borrow = collateral * exchange_rate * cf_bps / (BPS_DENOMINATOR * RATE_PRECISION)
         let max_borrow = collateral * er * cf_bps / (BPS_DENOMINATOR * RATE_PRECISION);
-        assert!(new_borrowed <= max_borrow, "borrow exceeds collateral limit");
+        assert!(
+            new_borrowed <= max_borrow,
+            "borrow exceeds collateral limit"
+        );
 
         let new_total = read_total_borrowed(&env) + xlm_amount;
 
@@ -662,10 +765,8 @@ impl LendingContract {
 
         native_client.transfer(&env.current_contract_address(), &user, &xlm_amount);
 
-        env.events().publish(
-            (soroban_sdk::symbol_short!("borrow"),),
-            (user, xlm_amount),
-        );
+        env.events()
+            .publish((soroban_sdk::symbol_short!("borrow"),), (user, xlm_amount));
     }
 
     /// Repay borrowed XLM.
@@ -676,7 +777,11 @@ impl LendingContract {
         accrue_interest(&env);
 
         let borrowed = read_user_borrowed(&env, &user);
-        let repay_amount = if xlm_amount > borrowed { borrowed } else { xlm_amount };
+        let repay_amount = if xlm_amount > borrowed {
+            borrowed
+        } else {
+            xlm_amount
+        };
 
         let native = read_native_token(&env);
         let native_client = token::Client::new(&env, &native);
@@ -686,10 +791,8 @@ impl LendingContract {
 
         write_total_borrowed(&env, read_total_borrowed(&env) - repay_amount);
 
-        env.events().publish(
-            (soroban_sdk::symbol_short!("repay"),),
-            (user, repay_amount),
-        );
+        env.events()
+            .publish((soroban_sdk::symbol_short!("repay"),), (user, repay_amount));
     }
 
     /// Liquidate an unhealthy position. Liquidator repays debt and receives collateral + bonus.
@@ -726,7 +829,10 @@ impl LendingContract {
         //
         // The rate can be zero when the vault has shares against no assets.
         // Refuse explicitly rather than failing as a division error.
-        assert!(er > 0, "vault reports no assets; collateral cannot be priced");
+        assert!(
+            er > 0,
+            "vault reports no assets; collateral cannot be priced"
+        );
         let bonus_bps = read_liquidation_bonus(&env);
         let debt_with_bonus = borrowed * (BPS_DENOMINATOR + bonus_bps) / BPS_DENOMINATOR;
         let sxlm_to_seize = debt_with_bonus * RATE_PRECISION / er;
@@ -739,13 +845,21 @@ impl LendingContract {
 
         let sxlm = read_sxlm_token(&env);
         let sxlm_client = token::Client::new(&env, &sxlm);
-        sxlm_client.transfer(&env.current_contract_address(), &liquidator, &collateral_to_send);
+        sxlm_client.transfer(
+            &env.current_contract_address(),
+            &liquidator,
+            &collateral_to_send,
+        );
 
         // Clear borrower position
         let remaining_collateral = collateral - collateral_to_send;
         let total_collateral = read_i128(&env, &DataKey::TotalCollateral);
         // Only subtract the seized amount; remaining_collateral stays in contract attributed to borrower
-        write_i128(&env, &DataKey::TotalCollateral, total_collateral - collateral_to_send);
+        write_i128(
+            &env,
+            &DataKey::TotalCollateral,
+            total_collateral - collateral_to_send,
+        );
         // `borrowed` includes accrued interest, so it is compared against the
         // indexed total, not the scaled figure in storage. Subtracting it from
         // the scaled figure (as versions before 3 did) removed more than the
@@ -892,12 +1006,20 @@ mod test {
         }
         pub fn add_rewards(env: Env, from: Address, amount: i128) {
             from.require_auth();
-            let total: i128 = env.storage().instance()
-                .get(&symbol_short!("REW")).unwrap_or(0);
-            env.storage().instance().set(&symbol_short!("REW"), &(total + amount));
+            let total: i128 = env
+                .storage()
+                .instance()
+                .get(&symbol_short!("REW"))
+                .unwrap_or(0);
+            env.storage()
+                .instance()
+                .set(&symbol_short!("REW"), &(total + amount));
         }
         pub fn rewards_received(env: Env) -> i128 {
-            env.storage().instance().get(&symbol_short!("REW")).unwrap_or(0)
+            env.storage()
+                .instance()
+                .get(&symbol_short!("REW"))
+                .unwrap_or(0)
         }
     }
 
@@ -906,7 +1028,16 @@ mod test {
         (env, contract_id, sxlm, native, user, liq, admin)
     }
 
-    fn setup_with_vault() -> (Env, Address, Address, Address, Address, Address, Address, Address) {
+    fn setup_with_vault() -> (
+        Env,
+        Address,
+        Address,
+        Address,
+        Address,
+        Address,
+        Address,
+        Address,
+    ) {
         let env = Env::default();
         env.mock_all_auths();
         // Tests advance the ledger by millions; keep every test contract's
@@ -922,8 +1053,12 @@ mod test {
         let liquidator = Address::generate(&env);
 
         let sxlm_token_admin = Address::generate(&env);
-        let sxlm_id = env.register_stellar_asset_contract_v2(sxlm_token_admin.clone()).address();
-        let native_id = env.register_stellar_asset_contract_v2(admin.clone()).address();
+        let sxlm_id = env
+            .register_stellar_asset_contract_v2(sxlm_token_admin.clone())
+            .address();
+        let native_id = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
 
         let contract_id = env.register_contract(None, LendingContract);
         let vault_id = env.register_contract(None, MockVault);
@@ -941,7 +1076,16 @@ mod test {
         native_admin_client.mint(&contract_id, &500_000_0000000); // Fund pool with XLM
         native_admin_client.mint(&liquidator, &100_000_0000000);
 
-        (env, contract_id, sxlm_id, native_id, user, liquidator, admin, vault_id)
+        (
+            env,
+            contract_id,
+            sxlm_id,
+            native_id,
+            user,
+            liquidator,
+            admin,
+            vault_id,
+        )
     }
 
     #[test]
@@ -1111,8 +1255,7 @@ mod test {
 
         // Drain the reserve down to a size the cap can actually bite on.
         let reserve = 1_000_0000000i128;
-        let contract_native = token::Client::new(&env, &native_id)
-            .balance(&contract_id);
+        let contract_native = token::Client::new(&env, &native_id).balance(&contract_id);
         // Move the surplus out so only `reserve` remains lendable.
         env.as_contract(&contract_id, || {
             token::Client::new(&env, &native_id).transfer(
@@ -1312,8 +1455,9 @@ mod test {
         // The borrower's side is untouched by the surcharge: seizure is still
         // priced off the bonus alone.
         let seized = borrower_collateral_before - client.get_position(&user).0;
-        let priced_at_bonus = 6_900_000_000i128 * (10_000 + client.get_liquidation_bonus())
-            / 10_000 * RATE_PRECISION / 8_000_000;
+        let priced_at_bonus =
+            6_900_000_000i128 * (10_000 + client.get_liquidation_bonus()) / 10_000 * RATE_PRECISION
+                / 8_000_000;
         assert!(
             (seized - priced_at_bonus).abs() <= 2 || seized == borrower_collateral_before,
             "surcharge was taken out of the borrower's collateral"
@@ -1337,10 +1481,22 @@ mod test {
         // Create a separate contract with low liquidation threshold for testing
         let contract2 = env.register_contract(None, LendingContract);
         let client2 = LendingContractClient::new(&env, &contract2);
-        let sxlm2 = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
-        let native2 = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+        let sxlm2 = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
+        let native2 = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
         let vault2 = env.register_contract(None, MockVault);
-        client2.initialize(&Address::generate(&env), &sxlm2, &native2, &7000, &5000, &500, &vault2);
+        client2.initialize(
+            &Address::generate(&env),
+            &sxlm2,
+            &native2,
+            &7000,
+            &5000,
+            &500,
+            &vault2,
+        );
 
         let u = Address::generate(&env);
         let liq = Address::generate(&env);
@@ -1415,13 +1571,29 @@ mod test {
         client.set_governance(&gov);
 
         client.update_borrow_rate(&700);
-        assert_eq!(env.auths()[0].0, gov, "update_borrow_rate bypassed governance");
+        assert_eq!(
+            env.auths()[0].0,
+            gov,
+            "update_borrow_rate bypassed governance"
+        );
         client.update_collateral_factor(&7100);
-        assert_eq!(env.auths()[0].0, gov, "update_collateral_factor bypassed governance");
+        assert_eq!(
+            env.auths()[0].0,
+            gov,
+            "update_collateral_factor bypassed governance"
+        );
         client.update_liquidation_threshold(&8100);
-        assert_eq!(env.auths()[0].0, gov, "update_liquidation_threshold bypassed governance");
+        assert_eq!(
+            env.auths()[0].0,
+            gov,
+            "update_liquidation_threshold bypassed governance"
+        );
         client.update_max_utilization(&8500);
-        assert_eq!(env.auths()[0].0, gov, "update_max_utilization bypassed governance");
+        assert_eq!(
+            env.auths()[0].0,
+            gov,
+            "update_max_utilization bypassed governance"
+        );
 
         assert_eq!(client.get_borrow_rate(), 700);
         assert_eq!(client.get_collateral_factor(), 7100);
@@ -1500,7 +1672,10 @@ mod test {
         client.borrow(&bob, &1_000_0000000);
 
         advance(&env, SPAN * 4);
-        assert!(client.get_borrow_index() > RATE_PRECISION, "test needs interest");
+        assert!(
+            client.get_borrow_index() > RATE_PRECISION,
+            "test needs interest"
+        );
 
         // Collateral loses value; alice becomes liquidatable, bob does not.
         MockVaultClient::new(&env, &vault_id).set_rate(&(RATE_PRECISION * 8 / 10));
@@ -1544,8 +1719,12 @@ mod test {
         env.mock_all_auths();
         env.ledger().with_mut(|l| l.sequence_number = 64_213_270);
         let admin = Address::generate(&env);
-        let native = env.register_stellar_asset_contract_v2(admin.clone()).address();
-        let sxlm = env.register_stellar_asset_contract_v2(admin.clone()).address();
+        let native = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
+        let sxlm = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
         let vault = env.register_contract(None, MockVault);
         let id = env.register_contract(None, LendingContract);
         env.as_contract(&id, || {
