@@ -3,11 +3,15 @@ const networkPassphrase: string = import.meta.env.VITE_NETWORK_PASSPHRASE || MAI
 const onMainnet = networkPassphrase === MAINNET_PASSPHRASE;
 
 /**
- * Ordered endpoint list: the comma-separated `*_URLS` variable if set, else
- * the single `*_URL` variable followed (on mainnet only) by public fallbacks.
+ * Ordered endpoint list: the comma-separated `*_URLS` variable (or the single
+ * `*_URL` variable) first, then, on mainnet, the public fallbacks. Fallbacks
+ * are always appended, so configuring one endpoint never removes failover.
+ * Only public endpoints belong here: everything in the frontend ships to every
+ * visitor, so a keyed provider URL must never be set in these variables.
  */
 function endpoints(list: string | undefined, single: string | undefined, fallbacks: string[]): string[] {
-  const urls = list ? list.split(',') : [single ?? '', ...(onMainnet ? fallbacks : [])];
+  const configured = list ? list.split(',') : [single ?? ''];
+  const urls = [...configured, ...(onMainnet ? fallbacks : [])];
   return [...new Set(urls.map((u) => u.trim()).filter(Boolean))];
 }
 
