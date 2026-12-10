@@ -11,3 +11,6 @@ contracts/vault/test_snapshots/test/claims_stay_cheap_as_requests_accumulate.1.j
 # Private Office documents stay out of this public repository
 *.docx
 .DS_Store
+
+# Local before/after snapshots of the mainnet cutover check
+scripts/cutover/state/

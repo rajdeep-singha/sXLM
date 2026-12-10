@@ -19,7 +19,13 @@ export ADMIN=GDWXTIIROGCVBSNQMBJFH6HOWQ4YSRVMKSUS53CH6MP56WSWD6J4VZ5N
 - [ ] `/health` shows `keeper.running: true` and a recent `keeper.lastTtlBumpAt`.
 - [ ] `SLACK_WEBHOOK_URL` or `ALERT_WEBHOOK_URL` set; `npm run alerts -- test-fire all` delivered.
 - [ ] Three signers chosen; each has sent a public key (G…) from a hardware wallet.
-- [ ] An account with about 30 XLM to pay for uploading five WASMs (not the admin, not the keeper).
+- [ ] About 120 XLM to pay for uploading the five WASMs. Simulated on 2026-12-10, the maximum fees
+      are 32.4 (vault), 26.2 (lending), 23.3 (LP pool), 17.6 (governance) and 12.2 (token) XLM,
+      about 112 XLM in total; unused resource fees are refunded. The payer can be the admin account
+      before the conversion (uploading is not an admin action), or any other funded account. Not the
+      keeper.
+- [ ] State recorded for the before/after comparison (read-only, signs nothing):
+      `scripts/cutover/check-mainnet.sh before`
 
 ## 1. Build verifiable WASM
 
@@ -138,6 +144,10 @@ fixed: governance proposals carry numbers, not addresses, so `set_minter` cannot
 
 ## 7. Evidence and records
 
+- [ ] `scripts/cutover/check-mainnet.sh after` passes every check: admin is 2-of-3 with the old key
+      at weight 0, all five contracts run the release WASM and report version 3, the legacy queue is
+      empty, governance is set on vault, token, lending and LP pool, and state matches the "before"
+      record.
 - [ ] stellar.expert shows verified source for all five contracts.
 - [ ] Record the conversion hash, five upgrade hashes, the migration hash and four `set_governance`
       hashes in `docs/DEPLOYMENT_REGISTER.md`, with the signers and the new WASM hashes.
