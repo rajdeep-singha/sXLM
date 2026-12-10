@@ -338,7 +338,9 @@ function DocContent() {
         <H2 id="yield-h">Yield Sources</H2>
         <P>
           StelloFi does not assume native Stellar staking rewards — <strong className="text-black font-medium">Stellar has no native staking yield or validator slashing mechanism</strong>.
-          Yield is generated only when external strategies produce real revenue. The initial strategy set is conservative and limited to:
+          Today vault yield comes from one source: interest paid by borrowers in StelloFi&rsquo;s own lending market,
+          settled to the vault by the keeper. No external strategy is deployed. Any strategy added later must be
+          conservative and approved through governance; the candidates are:
         </P>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4">
           {[
@@ -490,6 +492,9 @@ function DocContent() {
                 ['Reserve utilisation cap', 'lending'],
                 ['Liquidation surcharge', 'lending'],
                 ['Share of interest paid to holders', 'lending'],
+                ['Swap fee', 'lp-pool'],
+                ['Protocol fee on swaps', 'lp-pool'],
+                ['Vault share of protocol fees', 'lp-pool'],
               ].map(([param, target]) => (
                 <tr key={param} className="border-b border-[#e5e5e5] hover:bg-[#F5F5F5] transition-colors">
                   <td className="py-3 px-4 text-xs text-black">{param}</td>
@@ -503,9 +508,9 @@ function DocContent() {
           The set is fixed. A proposal naming anything else fails at execution rather than appearing to succeed.
         </P>
         <P>
-          <strong className="text-black font-medium">Governance is not yet in control.</strong> Each contract takes orders from it only
-          after <Code>set_governance</Code> is called on that contract, which has not happened. Until then these
-          parameters answer to the admin key — see What the admin key can still do.
+          <strong className="text-black font-medium">Governance is in control.</strong> <Code>set_governance</Code> was called on the
+          vault, token, lending and LP pool contracts on 10 December 2026, so these parameters change only through a passed
+          proposal and its timelock. The admin signers can no longer set them directly.
         </P>
       </section>
 
@@ -522,7 +527,8 @@ function DocContent() {
         </P>
         <P>
           The invariant the protocol commits to is that total assets are at least the sum of what it owes. An
-          off-chain solvency watch checks it on a five-minute interval and pauses the protocol on a shortfall.
+          off-chain solvency watch checks it on a five-minute interval and alerts the admin signers on a shortfall;
+          pausing is their decision and needs two of three signatures.
           Because assets are derived from real balances rather than a stored counter, a shortfall means the contract
           is genuinely short — not that a number drifted.
         </P>
@@ -581,7 +587,7 @@ function DocContent() {
             { title: 'No insurance fund', desc: 'Losses are not backstopped.' },
             { title: 'No external strategies', desc: 'Nothing is routed to Blend or other protocols. Vault yield comes only from interest paid by borrowers in this protocol\u2019s own lending market, so it scales with borrowing, not with deposits.' },
             { title: 'No oracle', desc: 'sXLM is priced from vault assets and shares. There is no external price feed, and therefore no feed to harden.' },
-            { title: 'Unaudited', desc: 'Deployed on mainnet with source not yet verified on public explorers. Treat it accordingly.' },
+            { title: 'No independent audit yet', desc: 'The deployed code matches the public source (attested release builds, linked on stellar.expert), but no external firm has audited it. Treat it accordingly.' },
           ].map((l) => (
             <div key={l.title} className="card p-4">
               <p className="font-medium text-black text-sm mb-1">{l.title}</p>
@@ -659,17 +665,17 @@ function DocContent() {
           ))}
         </div>
 
-        <H3 id="admin-authority">What the admin key can still do</H3>
+        <H3 id="admin-authority">What the admin signers can still do</H3>
         <P>
-          The invariants above hold for the contracts as deployed. They do not hold against the admin key, and it is
-          more honest to say so than to list guarantees that a single signature can remove.
+          The invariants above hold for the contracts as deployed. They do not hold against the admin, and it is
+          more honest to say so than to list guarantees the admin could remove. The admin is a 2-of-3 multisig: every
+          action below needs two of three signers.
         </P>
         <div className="space-y-2 my-4">
           {[
             ['Upgrade any contract', 'All five accept a new WASM from the admin. New code can do anything, including ignoring every invariant above. This is the root authority — everything else on this list is a consequence of it.'],
             ['Pause deposits and withdrawals', 'Intended for emergencies. There is no time limit on a pause.'],
             ['Withdraw accrued protocol fees', 'Capped at fees actually earned and at unencumbered balance, so it cannot reach the assets backing shares.'],
-            ['Change parameters until governance is configured', 'Fees, cooldown, collateral factor and the utilisation cap. Once set_governance is called on a contract, these need a passed proposal and a timelock instead.'],
           ].map(([title, desc]) => (
             <div key={title} className="card p-4">
               <p className="font-medium text-black text-sm mb-1">{title}</p>
@@ -678,8 +684,9 @@ function DocContent() {
           ))}
         </div>
         <P>
-          The admin key is currently a single Stellar account. Until it is a multisig, the protocol&rsquo;s security is
-          the security of that one key, whatever the contracts say.
+          Parameters are no longer on this list: since 10 December 2026 they change only through governance. The original
+          single admin key was switched off the same day; the signers and every admin transaction are listed in the
+          project&rsquo;s deployment register.
         </P>
       </section>
 
