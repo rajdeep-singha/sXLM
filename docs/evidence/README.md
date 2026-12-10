@@ -2,6 +2,16 @@
 
 Where the evidence for each piece of the production-readiness work lives, as of 2026-12-10.
 
+## Protocol design, demo and wallet flows
+
+| Evidence | Where | State |
+|---|---|---|
+| Mapping from the protocol design to its implementation | `docs/PROTOCOL_MAPPING.md`: every claim in the protocol documentation (stellofi.com/docs) against the contract function and the test that proves it | Done |
+| Live application | https://stellofi.com, connected to the mainnet contracts | Live |
+| Product demo | Walkthrough of deposit → sXLM → withdraw and borrow: https://youtu.be/BwbYVPFS46w | Done |
+| Wallet-flow notes | `docs/WALLET_FLOWS.md`: Freighter connect, deposit, withdraw and claim, lending, liquidity, governance, and the failure cases | Done |
+| Public update links | Team posts announcing releases and the mainnet cutover | To be added by the team |
+
 ## 1. Admin multisig, keeper split, governance wiring
 
 | Evidence | Where | State |
@@ -16,6 +26,8 @@ Where the evidence for each piece of the production-readiness work lives, as of 
 | `set_governance` on vault, token, lending, LP pool | `docs/DEPLOYMENT_REGISTER.md`, *Mainnet cutover* (four mainnet hashes); rehearsal section 5 | Done on mainnet, 2026-12-10 |
 | Governance proposal executed end to end | Rehearsal section 6 | Done on testnet |
 | Mainnet conversion and upgrade hashes | `docs/DEPLOYMENT_REGISTER.md`, *Mainnet cutover*; `scripts/cutover/check-mainnet.sh after`: 20 of 20 | Done on mainnet, 2026-12-10 |
+| Why the admin was converted in place rather than moved with `set_admin` | `docs/evidence/admin-multisig.md`: same result, one atomic transaction, proof and repeatable check | Done |
+| Signer keys held by separate people, backup seed offline | Signer rotation transactions in `docs/DEPLOYMENT_REGISTER.md` | In progress |
 | Recovery runbook | `docs/OPERATIONS.md`, *Admin key compromise* | Done |
 | Timed compromise-recovery drill | Rehearsal section 8 (seconds from decision to verified rotation) | Done on testnet |
 
@@ -27,7 +39,7 @@ Where the evidence for each piece of the production-readiness work lives, as of 
 | Alert when a single keeper call keeps failing | `keeper_call_failing`: per-call consecutive failures from the keeper, tests in `backend/tests/monitor.test.ts` | Done in code; test fire pending |
 | Every threshold unit-tested | `backend/tests/monitor.test.ts` | Done |
 | Live evaluation against mainnet | `npm run alerts -- check` on 2026-11-23: three stale withdrawals, 88.68% utilisation, silent keeper | Done |
-| One recorded test fire per alert | Seven `[TEST]` messages delivered to Slack `#stellofi-alerts`, 2026-11-30 14:19:47–14:19:49 UTC | Done |
+| One recorded test fire per alert | Seven `[TEST]` messages delivered to Slack `#stellofi-alerts`, 2026-11-30 14:19:47–14:19:49 UTC; to be repeated for all eight rules including `keeper_call_failing`, with the screenshot stored in this folder | Repeat pending |
 | Two or more RPC and Horizon endpoints | Three RPC and two Horizon endpoints by default (`backend/src/config/index.ts`); frontend the same | Done |
 | Forced primary failure still completes a read | `backend/tests/network.test.ts`: refused, 503 and dropped primary endpoints, call completes on the fallback; observed live when `mainnet.sorobanrpc.com` refused connections on 2026-11-23 | Done |
 | Dedicated RPC provider | Chainstack Stellar mainnet node, first of four in `STELLAR_RPC_URLS`, three public providers behind it; live on the backend from 2026-12-10 11:32 UTC (`/health` endpoints) | Done |
@@ -44,4 +56,4 @@ Where the evidence for each piece of the production-readiness work lives, as of 
 | Verifiable release build | Tag `contracts-v0.3.0`: five releases, each WASM attested by `stellar-expert/soroban-build-workflow`; hashes in `docs/DEPLOYMENT_REGISTER.md` | Done |
 | Rehearsal with the release files | `docs/evidence/testnet-rehearsal-release.md`: 52 checks passed, 0 failed (2026-11-25) | Done on testnet |
 | Live contracts run the attested release | All five mainnet contracts' code equals the release SHA-256 (`check-mainnet.sh after`); upgraded 2026-12-10 | Done |
-| Source shown on a public explorer | stellar.expert, vault `CDYXKWVD…45PS`: hash `20736039…9dea9d03`, *Source code: rajdeep-singha/sxlm* (checked 2026-12-10) | Done |
+| Source shown on a public explorer | stellar.expert, vault `CDYXKWVD…45PS`: hash `20736039…9dea9d03`, *Source code: rajdeep-singha/sxlm* (checked 2026-12-10); token, lending, LP pool and governance to be confirmed the same way | Vault done; four to confirm |

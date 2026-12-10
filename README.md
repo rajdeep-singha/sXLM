@@ -12,6 +12,8 @@ An XLM vault on Stellar, built on Soroban. Deposit XLM to receive **sXLM**, a sh
 |----------|--------|
 | [Deployment Register](docs/DEPLOYMENT_REGISTER.md) | Contract IDs, WASM hashes, roles, services, live vault state |
 | [Accounting and Permission Review](docs/ACCOUNTING_REVIEW.md) | Findings from the August 2026 review and how each was resolved |
+| [Protocol Mapping](docs/PROTOCOL_MAPPING.md) | Every design claim in the protocol documentation, mapped to the code and the test that proves it |
+| [Wallet Flows](docs/WALLET_FLOWS.md) | How each app action goes from Freighter to the chain |
 | [Operations Pack](docs/OPERATIONS.md) | Alerts, RPC failover, keeper and incident runbooks, admin multisig, audit readiness |
 | [Mainnet Cutover](docs/MAINNET_CUTOVER.md) | Step-by-step: multisig conversion, verified version-3 upgrade, governance wiring |
 | [Testnet Rehearsal](docs/evidence/testnet-rehearsal-release.md) | The cutover run end to end on testnet with the release binaries, with every transaction |
