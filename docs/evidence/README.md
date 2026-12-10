@@ -24,6 +24,7 @@ Where the evidence for each piece of the production-readiness work lives, as of 
 | Evidence | Where | State |
 |---|---|---|
 | Six alerts plus solvency, each with a threshold | `backend/src/monitor/checks.ts`; table in `docs/OPERATIONS.md` | Done |
+| Alert when a single keeper call keeps failing | `keeper_call_failing`: per-call consecutive failures from the keeper, tests in `backend/tests/monitor.test.ts` | Done in code; test fire pending |
 | Every threshold unit-tested | `backend/tests/monitor.test.ts` | Done |
 | Live evaluation against mainnet | `npm run alerts -- check` on 2026-11-23: three stale withdrawals, 88.68% utilisation, silent keeper | Done |
 | One recorded test fire per alert | Seven `[TEST]` messages delivered to Slack `#stellofi-alerts`, 2026-11-30 14:19:47–14:19:49 UTC | Done |

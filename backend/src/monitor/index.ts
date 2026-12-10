@@ -18,6 +18,7 @@ import {
   LEDGERS_PER_DAY,
   checkAdminActivity,
   checkKeeper,
+  checkKeeperCalls,
   checkRateFall,
   checkSolvency,
   checkStaleWithdrawals,
@@ -76,7 +77,16 @@ export class Monitor {
   private timer: ReturnType<typeof setInterval> | null = null;
   private last: RoundResult | null = null;
 
+  /** Live keeper state, when the keeper runs in this process. */
+  private keeperCalls: (() => Record<string, { count: number; since: string; lastError: string }>) | null =
+    null;
+
   constructor(private readonly prisma?: PrismaClient) {}
+
+  /** Watch the keeper's per-call failures for keeper_call_failing. */
+  watchKeeper(callFailures: () => Record<string, { count: number; since: string; lastError: string }>): void {
+    this.keeperCalls = callFailures;
+  }
 
   async initialize(): Promise<void> {
     this.lastRate = await this.storedRate();
@@ -177,6 +187,11 @@ export class Monitor {
         message: "No keeper address configured: set KEEPER_PUBLIC_KEY or KEEPER_SECRET_KEY.",
       });
       ran.add("keeper_silent");
+    }
+
+    if (this.keeperCalls) {
+      const calls = this.keeperCalls;
+      await attempt("keeper_call_failing", async () => checkKeeperCalls(calls(), t));
     }
 
     await attempt("admin_activity", async () => {

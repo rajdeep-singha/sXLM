@@ -49,6 +49,7 @@ async function main() {
   await metricsCron.initialize();
 
   if (runAutomation) {
+    monitor.watchKeeper(() => keeperBot.status().callFailures);
     try {
       await monitor.initialize();
     } catch (err) {

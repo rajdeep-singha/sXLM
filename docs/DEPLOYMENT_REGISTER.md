@@ -29,7 +29,7 @@ Addresses are unchanged since first deployment on 2026-02-23.
 | Backend | sxlm.onrender.com on Render, deploy hook from GitHub Actions; kept awake by `.github/workflows/keep-alive.yml` |
 | Soroban RPC | Chainstack (primary, dedicated node), then `mainnet.sorobanrpc.com`, `soroban-rpc.mainnet.stellar.gateway.fm`, `rpc.lightsail.network`, in failover order (`STELLAR_RPC_URLS`) |
 | Horizon | Failover across `horizon.stellar.org`, `horizon.stellar.lobstr.co` |
-| Monitoring | Seven alert rules to Slack every 5 minutes (`docs/OPERATIONS.md`) |
+| Monitoring | Eight alert rules to Slack every 5 minutes (`docs/OPERATIONS.md`) |
 | Strategy addresses | None. No capital is deployed to any external protocol |
 
 | Vault reading | Value |

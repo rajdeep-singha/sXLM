@@ -11,6 +11,7 @@ export type AlertName =
   | "rate_fall"
   | "ttl_low"
   | "keeper_silent"
+  | "keeper_call_failing"
   | "utilisation_high"
   | "admin_activity"
   | "withdrawal_stale"
@@ -37,6 +38,8 @@ export interface Thresholds {
   keeperMinBalanceStroops: bigint;
   utilisationBps: number;
   withdrawalStaleLedgers: number;
+  /** Consecutive failures of one keeper call before it alerts. */
+  keeperCallFailures: number;
 }
 
 export const DEFAULT_THRESHOLDS: Thresholds = {
@@ -45,6 +48,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   keeperMinBalanceStroops: BigInt(2_0000000),
   utilisationBps: 8_500,
   withdrawalStaleLedgers: 30 * LEDGERS_PER_DAY,
+  keeperCallFailures: 2,
 };
 
 /** Every alert the monitor can raise, with what triggers it. */
@@ -53,6 +57,7 @@ export const ALERT_CATALOGUE: Record<Exclude<AlertName, "check_failed">, string>
   rate_fall: "sXLM exchange rate lower than the previous reading",
   ttl_low: "A contract instance or its code has under 7 days of TTL left",
   keeper_silent: "No keeper transaction in 12 hours, or keeper balance under 2 XLM",
+  keeper_call_failing: "One keeper call fails twice in a row while the others still succeed",
   utilisation_high: "Lending reserve utilisation above 85%",
   admin_activity: "Any operation signed by the admin account",
   withdrawal_stale: "A queued withdrawal unclaimed 30 days after its unlock ledger",
@@ -165,6 +170,27 @@ export function checkKeeper(
     });
   }
   return out;
+}
+
+/**
+ * One keeper call that keeps failing. The keeper as a whole can look healthy
+ * (other calls land, so keeper_silent stays quiet) while a single contract's
+ * TTL bump or fee collection fails every cycle.
+ */
+export function checkKeeperCalls(
+  failures: Record<string, { count: number; since: string; lastError: string }>,
+  t: Thresholds
+): Finding[] {
+  return Object.entries(failures)
+    .filter(([, f]) => f.count >= t.keeperCallFailures)
+    .map(([call, f]) => ({
+      name: "keeper_call_failing" as const,
+      key: call,
+      severity: f.count >= t.keeperCallFailures * 2 ? ("critical" as const) : ("warning" as const),
+      message:
+        `Keeper call ${call} has failed ${f.count} times in a row since ${f.since}. ` +
+        `Last error: ${f.lastError}`,
+    }));
 }
 
 /** Share of the lending reserve currently lent out. */
