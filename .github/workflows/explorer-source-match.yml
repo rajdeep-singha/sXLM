@@ -1,0 +1,53 @@
+# Re-sends the source-match request for a contract release to stellar.expert.
+#
+# The release workflow (release-contracts.yml) sends this request once per
+# contract after publishing it. stellar.expert accepts the request only from a
+# GitHub Actions runner, so if a contract's page does not show its source, run
+# this workflow with that contract's package. The payload is the one the
+# original release job sent: same repository, commit, run and WASM hash.
+
+name: Explorer source match
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Contract package to re-submit
+        required: true
+        type: choice
+        options:
+          - all
+          - sxlm-token
+          - sxlm-vault
+          - sxlm-lending
+          - sxlm-lp-pool
+          - sxlm-governance
+
+permissions: {}
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      REPOSITORY: https://github.com/rajdeep-singha/sXLM
+      COMMIT: fb71c14252b1ed28258232ca0a500410c53a7bd3
+      RUN_ID: "45701506435"
+    steps:
+      - name: Submit release v0.3.0 hashes
+        run: |
+          submit() {
+            local package=$1 hash=$2
+            if [ "${{ inputs.package }}" != all ] && [ "${{ inputs.package }}" != "$package" ]; then return; fi
+            body=$(jq -cn --arg r "$REPOSITORY" --arg c "$COMMIT" --arg run "$RUN_ID" --arg h "$hash" --arg p "$package" \
+              '{repository:$r, commitHash:$c, jobId:"build", runId:$run, contractHash:$h, relativePath:"contracts", packageName:$p}')
+            echo "$package $hash"
+            curl -sS --max-time 20 -X POST "https://api.stellar.expert/explorer/public/contract-validation/match" \
+              -H "Content-Type: application/json" -d "$body"
+            echo
+          }
+          submit sxlm-token      5a9a1cd6279d93d793de159cc10a619798f4931d55a3f0a3922d211c282b8cac
+          submit sxlm-vault      2073603930a85f5f6ce797af305a3f85161cbb62596a4bf3cbcf4b109dea9d03
+          submit sxlm-lending    86ab873c3640faa0da681de9d2ca7fd5dd41f5ae1f8a8e17c32d58d2fb348ce4
+          submit sxlm-lp-pool    11f569b55fa77ebab858479d7d22e071a52af5139195ea8d5cf85f53657e3db2
+          submit sxlm-governance 5398f600edc45f446cfafab93118bc40a6da26e835d85802e4153f5572e677c0

@@ -36,10 +36,10 @@ Where the evidence for each piece of the production-readiness work lives, as of 
 | Evidence | Where | State |
 |---|---|---|
 | Six alerts plus solvency, each with a threshold | `backend/src/monitor/checks.ts`; table in `docs/OPERATIONS.md` | Done |
-| Alert when a single keeper call keeps failing | `keeper_call_failing`: per-call consecutive failures from the keeper, tests in `backend/tests/monitor.test.ts` | Done in code; test fire pending |
+| Alert when a single keeper call keeps failing | `keeper_call_failing`: per-call consecutive failures from the keeper, tests in `backend/tests/monitor.test.ts`; live in production since 2026-12-10 (`/health` `keeper.callFailures`) | Done |
 | Every threshold unit-tested | `backend/tests/monitor.test.ts` | Done |
 | Live evaluation against mainnet | `npm run alerts -- check` on 2026-11-23: three stale withdrawals, 88.68% utilisation, silent keeper | Done |
-| One recorded test fire per alert | Seven `[TEST]` messages delivered to Slack `#stellofi-alerts`, 2026-11-30 14:19:47–14:19:49 UTC; to be repeated for all eight rules including `keeper_call_failing`, with the screenshot stored in this folder | Repeat pending |
+| One recorded test fire per alert | `docs/evidence/alert-test-fire.md`: all eight rules, including `keeper_call_failing`, delivered to Slack `#stellofi-alerts` on 2026-12-10 (HTTP 200 each); screenshot `alert-test-fire.png` | Done |
 | Two or more RPC and Horizon endpoints | Three RPC and two Horizon endpoints by default (`backend/src/config/index.ts`); frontend the same | Done |
 | Forced primary failure still completes a read | `backend/tests/network.test.ts`: refused, 503 and dropped primary endpoints, call completes on the fallback; observed live when `mainnet.sorobanrpc.com` refused connections on 2026-11-23 | Done |
 | Dedicated RPC provider | Chainstack Stellar mainnet node, first of four in `STELLAR_RPC_URLS`, three public providers behind it; live on the backend from 2026-12-10 11:32 UTC (`/health` endpoints) | Done |
